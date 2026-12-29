@@ -11,5 +11,5 @@ window.JOURNAL_CONFIG = {
   },
   // Sign in once, copy your account ID from Settings, and paste it between the quotes.
   // Any other Google account is then signed straight back out.
-  ownerUid: ""
+  ownerUid: "N5C2bu7y6Xh1OamVGKQ4scF0Ni83"
 };
