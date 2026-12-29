@@ -382,3 +382,8 @@ h1,h2,.title{line-height:1.2}
 }
 .attend.dense{gap:1px 10px;font-size:12.5px}.attend.dense>b{font-size:14px}.attend.dense>div{gap:2px}
 .t-resolutions .attend.dense i{width:7px;height:7px;border-width:1px}
+
+/* lectures on a day page */
+.k-day .lectures>div{grid-template-columns:1fr 58px 58px 74px}
+.k-day .lectures span{border-left:4px solid var(--c);grid-column:auto;padding:0 0 0 8px}
+@media (max-width:1000px){.k-day .lectures>div{grid-template-columns:1fr 1fr 1fr;padding-bottom:6px}.k-day .lectures span{grid-column:1/-1;margin:4px 0}}

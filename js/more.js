@@ -19,16 +19,25 @@
     const now = iso(new Date()), all = lectures(sem, c).filter((s) => !c.log[s]?.x), past = all.filter((s) => s < now || c.log[s]?.a || c.log[s]?.n);
     return { all, past, went: past.filter((s) => c.log[s]?.a).length, notes: past.filter((s) => c.log[s]?.n).length };
   }
+  // Went, Notes and No class: the same three marks wherever a lecture is shown
+  function mark3(c, s, k) { const l = (c.log[s] ||= {}); if (l[k]) delete l[k]; else l[k] = 1; if (k === 'x' && l.x) { delete l.a; delete l.n; } if (k !== 'x') delete l.x; if (!Object.keys(l).length) delete c.log[s]; }
+  const marks = (l, who, fn) => [['a', 'Went'], ['n', 'Notes'], ['x', 'No class']].map(([k, name]) => btn(name, () => fn(k), { ...on(l[k]), 'aria-label': name + ': ' + who }));
+  // one day's lectures, for that day's page
+  bits.lecturesOn = (s, redraw) => {
+    const sem = store.get('classes'), today = (sem?.list || []).map((c, i) => [c, i]).filter(([c]) => lectures(sem, c).includes(s));
+    if (!today.length) return '';
+    return [h('h3', {}, 'Lectures'), h('div', { class: 'lectures dense' }, today.map(([c, i]) => { const l = c.log[s] || {}; return h('div', { class: l.x ? 'off' : '', style: '--c:' + col(c.c) }, h('span', { title: c.t }, c.t), marks(l, c.t, (k) => { const now = store.get('classes'); mark3(now.list[i], s, k); store.put('classes', now); redraw(); })); }))];
+  };
   fixed.classes = (p) => {
     const { v: sem, save } = p.doc('classes', structuredClone(SEM));
     const t = today(), start = parse(sem.from) > t ? parse(sem.from) : parse(sem.to) < t ? parse(sem.to) : t;
     const w = parse(p.ui.week || iso(monday(start))), move = (n) => { p.ui.week = iso(plus(w, n)); p.redraw(); };
     const week = Array.from({ length: 7 }, (_, i) => iso(plus(w, i))).flatMap((s) => sem.list.filter((c) => lectures(sem, c).includes(s)).map((c) => [s, c]));
-    const flip = (c, s, k) => { const l = (c.log[s] ||= {}); if (l[k]) delete l[k]; else l[k] = 1; if (k === 'x' && l.x) { delete l.a; delete l.n; } if (k !== 'x') delete l.x; if (!Object.keys(l).length) delete c.log[s]; save(); p.redraw(); BJ.book.refresh('resolutions'); };
+    const flip = (c, s, k) => { mark3(c, s, k); save(); p.redraw(); BJ.book.refresh('resolutions'); };
     const date = (k, name) => h('label', {}, name, h('input', { type: 'date', class: 'in', value: sem[k], onchange: (e) => { if (e.target.value) { sem[k] = e.target.value; save(); p.redraw(); BJ.book.refresh('resolutions'); } } }));
     return [h('h2', {}, 'Classes'), h('div', { class: 'term' }, date('from', 'Semester starts'), date('to', 'Ends')),
       sem.list.length ? [h('div', { class: 'steps mid' }, btn('Earlier', () => move(-7)), h('b', {}, 'Week of ' + short(w)), btn('Later', () => move(7))),
-        week.length ? h('div', { class: 'lectures' + (week.length > 10 ? ' dense' : '') }, week.map(([s, c], i) => { const l = c.log[s] || {}, d = parse(s), who = c.t + ', ' + short(d); return h('div', { class: (l.x ? 'off ' : '') + (i && week[i - 1][0] !== s ? 'newday' : '') }, h('b', { style: '--c:' + col(c.c) }, DAYS[(d.getDay() + 6) % 7].slice(0, 3) + ' ' + d.getDate()), h('span', { title: c.t }, c.t), [['a', 'Went'], ['n', 'Notes'], ['x', 'No class']].map(([k, name]) => btn(name, () => flip(c, s, k), { ...on(l[k]), 'aria-label': name + ': ' + who }))); })) : h('p', {}, 'No lectures this week.')] : h('p', {}, 'Add each class, then choose the days it meets. Every lecture in the semester will appear here to tick off.'),
+        week.length ? h('div', { class: 'lectures' + (week.length > 10 ? ' dense' : '') }, week.map(([s, c], i) => { const l = c.log[s] || {}, d = parse(s), who = c.t + ', ' + short(d); return h('div', { class: (l.x ? 'off ' : '') + (i && week[i - 1][0] !== s ? 'newday' : '') }, h('b', { style: '--c:' + col(c.c) }, DAYS[(d.getDay() + 6) % 7].slice(0, 3) + ' ' + d.getDate()), h('span', { title: c.t }, c.t), marks(l, who, (k) => flip(c, s, k))); })) : h('p', {}, 'No lectures this week.')] : h('p', {}, 'Add each class, then choose the days it meets. Every lecture in the semester will appear here to tick off.'),
       h('details', { open: p.ui.edit ?? !sem.list.length, ontoggle: (e) => { p.ui.edit = e.target.open; } }, h('summary', {}, sem.list.length ? `Edit my ${sem.list.length} classes` : 'My classes'), sem.list.map((c, i) => h('div', { class: 'class' }, h('i', { style: '--c:' + col(c.c) }), input(c, 't', 'Class name', save, { onchange: () => { p.redraw(); BJ.book.refresh('resolutions'); } }), h('div', { role: 'group', 'aria-label': 'Days ' + c.t + ' meets' }, DAYS.map((x, k) => btn(x.slice(0, 2), () => { c.days = c.days.includes(k) ? c.days.filter((y) => y !== k) : [...c.days, k]; save(); p.redraw(); BJ.book.refresh('resolutions'); }, { ...on(c.days.includes(k)), 'aria-label': x }))), cross('Remove ' + c.t, () => drop(sem.list, i, { save, redraw: () => { p.redraw(); BJ.book.refresh('resolutions'); } }, c.t)))),
       adder('Add a class', (x) => { sem.list.push({ t: x, c: sem.list.length, days: [], log: {} }); save(); p.redraw(); BJ.book.refresh('resolutions'); }))].flat();
   };
