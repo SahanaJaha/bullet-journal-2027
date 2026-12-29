@@ -66,8 +66,8 @@
       return [h('h2', {}, 'My key'), h('div', { class: 'keys' }, items.map(([t, s]) => h('div', {}, s, t))), h('h3', {}, 'What each colour means'), h('div', { class: 'swatches' }, d.v.colours.map((c, i) => h('input', { type: 'text', style: '--c:' + col(i), 'aria-label': 'Colour ' + (i + 1), value: c, oninput: (e) => { d.v.colours[i] = e.target.value; d.save(); } }))), field('Rules for this journal', area(d.v, 'note', 'Miss a day? Leave it blank.', d.save, { rows: 5 }))];
     },
     contents() {
-      const list = BJ.book.list().filter((x) => x.id || x.t === 'opener');
-      return [h('h2', {}, 'Contents'), h('div', { class: 'contents' }, list.map((x) => x.t === 'opener' ? btn(MONTHS[x.m], () => BJ.book.toMonth(x.m), { class: 'm', style: 'color:' + col(x.m) }) : btn(x.title || kinds[x.kind].name, () => BJ.book.toPage(x.id))))];
+      const all = BJ.book.list(), list = all.filter((x) => (x.id && x.kind !== 'day') || x.t === 'opener'), days = (m) => all.filter((x) => x.kind === 'day' && x.m === m);
+      return [h('h2', {}, 'Contents'), h('div', { class: 'contents' }, list.map((x) => x.t === 'opener' ? [btn(MONTHS[x.m], () => BJ.book.toMonth(x.m), { class: 'm', style: 'color:' + col(x.m) }), days(x.m).length ? h('div', { class: 'daylinks' }, days(x.m).map((y) => btn(parse(y.d.date).getDate(), () => BJ.book.toPage(y.id), { 'aria-label': y.title }))) : ''] : btn(x.title || kinds[x.kind].name, () => BJ.book.toPage(x.id))))];
     },
     opener(p, m) {
       const mo = month(m);
@@ -80,21 +80,31 @@
       return [h('h2', {}, MONTHS[m] + ' ' + YEAR), h('div', { class: 'cal' }, DAYS.map((d) => h('b', {}, d.slice(0, 3))), Array.from({ length: lead }, () => h('i')), Array.from({ length: daysIn(m) }, (_, k) => {
         const d = k + 1, e = mo.events[d] || [], date = new Date(YEAR, m, d);
         return h('button', { type: 'button', class: (e.length ? 'has ' : '') + (isToday(date) ? 'today' : ''), style: e.length ? '--c:' + col(e[0].c) : '', 'aria-pressed': String(d === sel), 'aria-label': short(date) + (e.length ? ': ' + e.map((x) => x.t).join(', ') : ''), onclick: () => { p.ui['cal' + m] = d; p.redraw(); } }, h('b', {}, d), h('span', {}, e[0]?.t || ''), e.length > 1 ? h('span', {}, '+' + (e.length - 1)) : '');
-      })), h('div', { class: 'dayevents' }, h('b', {}, DAYS[(new Date(YEAR, m, sel).getDay() + 6) % 7] + ' ' + sel), evs.map((e, i) => h('div', { class: 'ev' }, btn('', () => { e.c = (e.c + 1) % 5; keepEvents(); p.redraw(); }, { style: '--c:' + col(e.c), 'aria-label': 'Change colour of ' + e.t }), h('span', {}, e.t), cross('Remove ' + e.t, () => { evs.splice(i, 1); if (!evs.length) delete mo.events[sel]; keepEvents(); p.redraw(); }))), adder('Add to this day', (x) => { (mo.events[sel] ||= []).push({ t: x, c: evs.length ? evs[evs.length - 1].c + 1 : sel }); keepEvents(); p.redraw(); }))];
+      })), h('div', { class: 'dayevents' }, h('div', { class: 'dayhead' }, h('b', {}, DAYS[(new Date(YEAR, m, sel).getDay() + 6) % 7] + ' ' + sel), btn('Open day page', () => BJ.book.openDay(iso(new Date(YEAR, m, sel))), { class: 'link' })), evs.map((e, i) => h('div', { class: 'ev' }, btn('', () => { e.c = (e.c + 1) % 5; keepEvents(); p.redraw(); }, { style: '--c:' + col(e.c), 'aria-label': 'Change colour of ' + e.t }), h('span', {}, e.t), cross('Remove ' + e.t, () => { evs.splice(i, 1); if (!evs.length) delete mo.events[sel]; keepEvents(); p.redraw(); }))), adder('Add to this day', (x) => { (mo.events[sel] ||= []).push({ t: x, c: evs.length ? evs[evs.length - 1].c + 1 : sel }); keepEvents(); p.redraw(); }))];
     },
     room: (p, m) => [art.room(m, BJ.book.list().filter((x) => x.id && x.m === m).length), h('div', { class: 'over' }, h('h2', {}, 'More ' + MONTHS[m]), h('p', {}, 'There is always room for another page.'))],
     picker: (p, m) => [h('h2', {}, 'Add a page'), h('p', {}, 'It goes into ' + MONTHS[m] + '.'), h('div', { class: 'picker' }, GROUPS.map(([g, name]) => [h('h3', {}, name), h('div', {}, Object.entries(kinds).filter(([, k]) => k.group === g).map(([id, k], i) => btn(k.name, () => BJ.book.addPage(id, m), { title: k.hint })))]))],
   };
 
   // ---- pages you add ----
+  // the four areas a day's plan has to cover, and the things to look after
+  const AREAS = [['work', 'Coursework', C.yellow, 'Add coursework'], ['research', 'Research', C.pink, 'Add research'], ['fun', 'Recreation', C.sky, 'A book to read'], ['social', 'Social life', C.green, 'Someone to see']];
+  const CARE = [['meds', 'All medication'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['shower', 'Shower']];
+  const missing = (d) => AREAS.filter(([k]) => !d?.plan?.[k]?.length).map(([, name]) => name);
   const GROUPS = [['daily', 'Daily life'], ['books', 'Books'], ['screen', 'Films and shows'], ['music', 'Music'], ['maths', 'Maths']];
   const kinds = {
     day: {
-      group: 'daily', name: 'Day', hint: 'One day in full', fresh: (m, used) => { const t = today(); let d = t.getMonth() === m ? t : new Date(YEAR, m, 1); while (used.includes(iso(d)) && plus(d, 1).getMonth() === m) d = plus(d, 1); return { date: iso(d) }; },
+      group: 'daily', name: 'Day', hint: 'Plan, care log and diary', fresh: () => ({ date: iso(today()) }),
       draw(p) {
-        const { d, save } = p, m = moodOf(d.date);
+        const { d, save } = p, plan = (d.plan ||= {}), care = (d.care ||= {}), left = missing(d), all = AREAS.flatMap(([k]) => plan[k] || []);
+        const change = () => { const held = BJ.book.due(); save(); p.redraw(); BJ.book.planned(held); };
         const block = (k, name, c) => h('label', { style: '--c:' + c }, h('b', {}, name), h('textarea', { rows: 2, value: d[k] ?? '', oninput: (e) => { d[k] = e.target.value; save(); } }));
-        return [h('input', { type: 'date', class: 'in date', 'aria-label': 'Date', value: d.date, min: YEAR + '-01-01', max: YEAR + '-12-31', onchange: (e) => { if (e.target.value) { d.date = e.target.value; save(); p.redraw(); } } }), art.strip(d.date, m == null ? '#8f8bb8' : MOODS[m][1]), moodPicker(d.date, p.redraw), area(d, 'text', 'What happened today?', save, { class: 'in grow' }), h('div', { class: 'facts' }, block('read', 'Reading', C.yellow), block('song', 'Song', C.pink), block('sky', 'Weather', C.sky)), h('div', { class: 'joyrow' }, field('Tiny joy', input(d, 'joy', 'Something small that went right', save)), field('Pages read', h('input', { type: 'number', min: 0, max: 5000, inputmode: 'numeric', class: 'in', value: bits.pagesOn(d.date) ?? '', onchange: (e) => bits.setPages(d.date, +e.target.value) })))];
+        return [h('div', { class: 'dayhead' }, h('input', { type: 'date', class: 'in', 'aria-label': 'Go to another day', value: d.date, min: YEAR + '-01-01', max: YEAR + '-12-31', onchange: (e) => { if (e.target.value && parse(e.target.value).getFullYear() === YEAR) BJ.book.openDay(e.target.value); } }),
+          h('p', { role: 'status' }, left.length ? 'Still to plan: ' + left.join(', ') : `${all.filter((x) => x.done).length} of ${all.length} done`)),
+        h('div', { class: 'plan' }, AREAS.map(([k, name, c, hint]) => h('section', { style: '--c:' + c, 'aria-label': name }, h('h3', {}, name), h('ul', {}, (plan[k] || []).map((x, i) => h('li', { class: x.done ? 'done' : '' }, h('button', { type: 'button', 'aria-pressed': String(!!x.done), 'aria-label': x.t + ' done', onclick: () => { x.done = !x.done; save(); p.redraw(); } }, x.done ? '✓' : ''), h('span', {}, x.t), cross('Remove ' + x.t, () => drop(plan[k], i, p, x.t))))), adder(hint, (t) => { (plan[k] ||= []).push({ t }); change(); })))),
+        h('h3', {}, 'Looking after myself'), h('div', { class: 'care' }, CARE.map(([k, name]) => btn(name, () => { if (care[k]) delete care[k]; else care[k] = 1; save(); p.redraw(); }, { 'aria-pressed': String(!!care[k]) }))),
+        h('h3', {}, 'How did today feel?'), moodPicker(d.date, p.redraw), area(d, 'text', 'What happened today?', save, { class: 'in grow' }),
+        h('details', { open: p.ui.more, ontoggle: (e) => { p.ui.more = e.target.open; } }, h('summary', {}, 'Reading, song, weather and a tiny joy'), h('div', { class: 'facts' }, block('read', 'Reading', C.yellow), block('song', 'Song', C.pink), block('sky', 'Weather', C.sky)), h('div', { class: 'joyrow' }, field('Tiny joy', input(d, 'joy', 'Something small that went right', save)), field('Pages read', h('input', { type: 'number', min: 0, max: 5000, inputmode: 'numeric', class: 'in', value: bits.pagesOn(d.date) ?? '', onchange: (e) => bits.setPages(d.date, +e.target.value) }))))];
       },
       title: (d) => { const x = parse(d.date); return DAYS[(x.getDay() + 6) % 7] + ' ' + x.getDate(); },
     },
@@ -226,5 +236,5 @@
   }
 
   const bits = { input, area, field, btn, cross, adder, drop, col, short, month, saveMonth, dayInput, pixelGrid };
-  BJ.pages = { fixed, kinds, uid, bits };
+  BJ.pages = { fixed, kinds, uid, bits, missing };
 })();

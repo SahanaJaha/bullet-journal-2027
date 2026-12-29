@@ -151,5 +151,5 @@
     if ((docs.get(id)?.u ?? -1) < d.u) { docs.set(id, d); tell([id]); }
   });
 
-  BJ.store = { start, get, put, ids, signIn, signOut, backup, restore, ls, onChange: (f) => subs.push(f), get state() { return state; }, get uid() { return user?.uid; }, get locked() { return !!window.JOURNAL_CONFIG?.firebase?.apiKey && (state === 'signedout' || space === 'local'); }, get email() { return user?.email; }, get waiting() { return dirty.size; } };
+  BJ.store = { start, get, put, ids, signIn, signOut, backup, restore, ls, onChange: (f) => subs.push(f), get state() { return state; }, get uid() { return user?.uid; }, get ready() { return !window.JOURNAL_CONFIG?.firebase?.apiKey || ready || state === 'offline' || state === 'error'; }, get locked() { return !!window.JOURNAL_CONFIG?.firebase?.apiKey && (state === 'signedout' || space === 'local'); }, get email() { return user?.email; }, get waiting() { return dirty.size; } };
 })();

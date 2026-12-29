@@ -1,7 +1,7 @@
 // The book itself: which pages exist, in what order, and how they turn.
 (() => {
   const { h, MONTHS, YEAR, today, iso, store, toast, dialog, pages } = BJ;
-  const { fixed, kinds, uid } = pages;
+  const { fixed, kinds, uid, missing } = pages;
   const $ = (id) => document.getElementById(id);
   const stage = $('stage'), book = $('book');
   const narrow = matchMedia('(max-width: 1000px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -15,16 +15,21 @@
   const STARTERS = {};
   ['week', 'habits', 'shelf', 'lines', 'repeat', 'mixtape', 'films', 'proofmap', 'papers', 'chain', 'walk', 'dice', 'bingo'].forEach((kind, o) => { STARTERS['p-start-' + kind] = { kind, m: 0, o, title: '' }; });
 
-  const readPage = (id) => { const p = store.get(id) || structuredClone(STARTERS[id]); if (p && !p.d) p.d = kinds[p.kind].fresh(p.m, []); return p; };
+  // Every date has one page, 'p-day-<date>'. It is saved once you write on it, so two
+  // devices opening the same morning never make two pages or overwrite a finished plan.
+  const opened = new Set(), DAY = 'p-day-';
+  const blankDay = (id) => (id.startsWith(DAY) ? { kind: 'day', m: +id.slice(11, 13) - 1, o: 0, title: '', d: { date: id.slice(6) } } : undefined);
+  const readPage = (id) => { const p = store.get(id) || structuredClone(STARTERS[id]) || blankDay(id); if (p && !p.d) p.d = kinds[p.kind].fresh(p.m, []); return p; };
   const nameOf = (p) => p.title || kinds[p.kind].title?.(p.d) || kinds[p.kind].name;
 
   function extras() {
     const out = [];
-    for (const id of new Set([...Object.keys(STARTERS), ...store.ids().filter((x) => x.startsWith('p-'))])) {
+    for (const id of new Set([...Object.keys(STARTERS), ...opened, ...store.ids().filter((x) => x.startsWith('p-'))])) {
       const p = readPage(id);
       if (p && !p.gone && kinds[p.kind]) out.push({ ...p, id, t: 'extra', key: id, section: kinds[p.kind].group, title: nameOf(p) });
     }
-    return out.sort((a, b) => a.m - b.m || a.o - b.o || (a.id < b.id ? -1 : 1));
+    const day = (p) => (p.kind === 'day' ? p.d.date : '');
+    return out.sort((a, b) => a.m - b.m || day(a).localeCompare(day(b)) || a.o - b.o || (a.id < b.id ? -1 : 1));
   }
   // Even numbers are right-hand pages, odd numbers are left-hand pages.
   function list() {
@@ -44,7 +49,7 @@
 
   // ---- drawing one page ----
   function draw(info) {
-    const sec = h('section', { class: 'page t-' + info.t + (info.kind ? ' k-' + info.kind : ''), 'aria-label': label(info) }), body = h('div', { class: 'body' });
+    const sec = h('section', { class: 'page t-' + info.t + (info.kind ? ' k-' + info.kind : ''), 'aria-label': label(info), 'data-key': info.key }), body = h('div', { class: 'body' });
     sec.append(body);
     const page = info.id ? readPage(info.id) : null;
     const ctx = {
@@ -69,6 +74,8 @@
     sec.redraw = ctx.redraw;
     return sec;
   }
+
+  const showing = (key) => [...book.children].some((x) => x.dataset.key === key);
 
   // ---- layout ----
   const spreadOf = (i) => Math.ceil(i / 2);
@@ -105,6 +112,11 @@
   function go(target, all = list()) {
     if (store.locked && target !== 0) return toast('Sign in to open the journal.');
     if (flying) flying.finish();
+    if (target > 0 && due()) {
+      const id = dayPage(iso(new Date())); all = list();
+      const i = find(id, all), here = (x) => (narrow.matches ? x === i : spreadOf(x) === spreadOf(i));
+      if (!here(target)) { toast('Plan today first. Still to add: ' + missing(readPage(id).d).join(', ') + '.'); if (showing(id)) return; target = i; }
+    }
     target = Math.max(0, Math.min(all.length - 1, target));
     const one = narrow.matches, a = one ? at : spreadOf(at), b = one ? target : spreadOf(target);
     if (document.activeElement && book.contains(document.activeElement)) document.activeElement.blur();
@@ -147,9 +159,40 @@
     go(i < 0 ? find('picker' + m, all) : i, all);
   }
 
+  // ---- the morning plan ----
+  // the id of a date's page, bringing it back if it had been removed
+  function dayPage(date) {
+    const mine = extras().find((x) => x.kind === 'day' && x.d.date === date);
+    if (mine) return mine.id;
+    const id = DAY + date, old = store.get(id);
+    if (old?.gone) { delete old.gone; store.put(id, old); }
+    opened.add(id);
+    return id;
+  }
+  const openDay = (date) => toPage(dayPage(date));
+  // In 2027 nothing else opens until today's plan has something in all four areas.
+  function due() {
+    if (store.locked || !store.ready || new Date().getFullYear() !== YEAR) return false;
+    const date = iso(new Date()), mine = extras().find((x) => x.kind === 'day' && x.d.date === date);
+    return missing(mine?.d).length > 0;
+  }
+  const planned = (held) => { if (held && !due()) toast('Today is planned. The rest of the journal is open.'); };
+  let arrived = false;
+  function morning() {
+    if (store.locked || !store.ready || flying || typing()) return;
+    const first = !arrived; arrived = true;
+    if (first && location.hash === '#today') return goToday();
+    if (due() && (first || at)) { const id = dayPage(iso(new Date())); if (!showing(id)) toPage(id); }
+  }
+
   // ---- adding, moving and removing pages ----
   const last = (m) => Math.max(-1, ...extras().filter((x) => x.m === m).map((x) => x.o)) + 1;
   function addPage(kind, m, d) {
+    if (kind === 'day') {
+      const used = extras().filter((x) => x.kind === 'day').map((x) => x.d.date), t = today(), days = Array.from({ length: BJ.daysIn(m) }, (_, i) => iso(new Date(YEAR, m, i + 1)));
+      const free = (t.getMonth() === m ? days.slice(t.getDate() - 1) : days).find((x) => !used.includes(x)) || days.find((x) => !used.includes(x));
+      return free ? openDay(free) : toast('Every day in ' + MONTHS[m] + ' has its page.');
+    }
     const used = extras().filter((x) => x.kind === kind).map((x) => x.d.date || x.d.start), id = 'p-' + uid();
     store.put(id, { kind, m, o: last(m), title: '', d: d || kinds[kind].fresh(m, used) });
     toPage(id);
@@ -157,18 +200,18 @@
     if (el && !flying && !still.matches) el.animate([{ transform: 'translateY(-26px) rotate(-1.5deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'ease-out' });
   }
   function options(id) {
-    const p = readPage(id), sibs = extras().filter((x) => x.m === p.m), i = sibs.findIndex((x) => x.id === id);
+    const p = readPage(id), sibs = extras().filter((x) => x.m === p.m && x.kind !== 'day'), i = sibs.findIndex((x) => x.id === id);
     const swap = (n) => { const order = sibs.map((x) => x.id); order.splice(i + n, 0, order.splice(i, 1)[0]); order.forEach((x, o) => { const q = readPage(x); if (q.o !== o) { q.o = o; store.put(x, q); } }); $('dialog').close(); toPage(id); };
     const act = (t, fn, off) => h('button', { type: 'button', disabled: off, onclick: fn }, t);
-    dialog(nameOf(p), act('Move earlier', () => swap(-1), i === 0), act('Move later', () => swap(1), i === sibs.length - 1),
-      h('label', { class: 'field' }, h('b', {}, 'Month'), h('select', { onchange: (e) => { p.m = +e.target.value; p.o = last(p.m); store.put(id, p); $('dialog').close(); toPage(id); } }, MONTHS.map((m, k) => h('option', { value: k, selected: k === p.m }, m)))),
-      act('Remove this page', () => { store.put(id, { ...p, gone: true }); $('dialog').close(); settle(); toast('Removed ' + nameOf(p) + '.', 'Undo', () => { store.put(id, p); toPage(id); }); }));
+    const move = p.kind === 'day' ? [] : [act('Move earlier', () => swap(-1), i === 0), act('Move later', () => swap(1), i === sibs.length - 1),
+      h('label', { class: 'field' }, h('b', {}, 'Month'), h('select', { onchange: (e) => { p.m = +e.target.value; p.o = last(p.m); store.put(id, p); $('dialog').close(); toPage(id); } }, MONTHS.map((m, k) => h('option', { value: k, selected: k === p.m }, m))))];
+    dialog(nameOf(p), ...move,
+      act('Remove this page', () => { store.put(id, { ...p, gone: true }); $('dialog').close(); opened.delete(id); settle(); toast('Removed ' + nameOf(p) + '.', 'Undo', () => { store.put(id, p); toPage(id); }); morning(); }));
   }
   function goToday() {
     const t = today(), real = new Date();
     if (real.getFullYear() !== YEAR) { go(find('calendar' + t.getMonth())); return toast(real.getFullYear() < YEAR ? '2027 has not started yet, so here is January.' : '2027 is over, so here is December.'); }
-    const mine = extras().find((x) => x.kind === 'day' && x.d.date === iso(t));
-    if (mine) toPage(mine.id); else { addPage('day', t.getMonth(), { date: iso(t) }); }
+    openDay(iso(t));
   }
 
   function settings() {
@@ -212,13 +255,17 @@
   store.onChange((ids) => {
     if (flying) flying.finish();
     if (ids === null || (store.locked && at)) { at = 0; return settle(); }
-    if (ids.length) { if (typing()) stale = true; else return settle(); }
-    chrome(list());
+    if (ids.length) { if (typing()) stale = true; else { settle(); return morning(); } }
+    chrome(list()); morning();
   });
+  // a journal left open overnight asks for the new day's plan
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) morning(); });
+  setInterval(morning, 60000);
+  addEventListener('hashchange', () => { if (location.hash === '#today' && !store.locked) goToday(); });
   book.addEventListener('focusout', () => setTimeout(() => { if (stale && !typing() && !flying) { stale = false; settle(); } }));
 
   // redraw another page if it is on show, without touching the one being used
   const refresh = (t) => book.querySelector(':scope > .t-' + t)?.redraw();
-  BJ.book = { list, go, toMonth, toPage, addPage, refresh };
-  fit(); store.start(); settle();
+  BJ.book = { list, go, toMonth, toPage, addPage, refresh, openDay, due, planned };
+  fit(); store.start(); settle(); morning();
 })();
