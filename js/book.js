@@ -216,7 +216,7 @@
 
   function settings() {
     const act = (t, fn) => h('button', { type: 'button', onclick: fn }, t), out = [], st = store.state;
-    const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = store.restore(await file.files[0].text()); $('dialog').close(); settle(); toast('Restored ' + n + ' saved pieces.'); } catch { toast('That file is not a journal backup, so nothing was changed.'); } } });
+    const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = store.restore(await file.files[0].text()); $('dialog').close(); settle(); toast('Restored ' + n + (n === 1 ? ' saved piece.' : ' saved pieces.')); } catch { toast('That file is not a journal backup, so nothing was changed.'); } } });
     if (st === 'device') out.push(h('p', {}, 'Your journal is saved in this browser only. Follow README.md to turn on sign-in and syncing.'));
     else if (store.email) {
       out.push(h('p', {}, 'Signed in as ' + store.email + '. ' + (store.waiting ? store.waiting + ' changes are waiting to sync.' : st === 'ok' ? 'Everything is synced.' : st === 'offline' ? 'You are offline. Changes are kept here until you reconnect.' : st === 'error' ? 'Syncing is not working. Changes are kept in this browser; check the Firebase rules in README.md.' : 'Syncing.')));
