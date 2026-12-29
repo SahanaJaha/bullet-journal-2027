@@ -14,7 +14,7 @@
   const scene = (...kids) => h('svg', { class: 'scene', viewBox: '0 0 540 700', preserveAspectRatio: 'xMidYMax slice', 'aria-hidden': 'true' }, kids);
   const blend = (id, a, b) => h('linearGradient', { id, x1: 0, y1: 0, x2: 1, y2: 1 }, h('stop', { offset: 0, 'stop-color': a }), h('stop', { offset: 1, 'stop-color': b }));
   const specks = (r, n, lo, hi) => Array.from({ length: n }, () => dot(r.int(24, 516), r.int(lo, hi), r.pick([1.5, 2, 3]), GOLD));
-  const ring = (x, y, r) => h('circle', { cx: x, cy: y, r, fill: 'none', stroke: GOLD, 'stroke-width': 2.5 });
+  const ring = (x, y, r) => h('circle', { class: 'high', cx: x, cy: y, r, fill: 'none', stroke: GOLD, 'stroke-width': 2.5 });
   // a hill: a random walk filled with colour, with gold lines echoing it on the way down
   function hill(r, id, y, amp, a, b, H = 700, w = 540, rows = 9, step = 45) {
     // the walk's points, rounded into one flowing line
@@ -37,7 +37,7 @@
 
   function cover() {
     const r = rng('cover 2027');
-    return scene(box(0, 0, 540, 700, C.page), silk('ca', [540, 150, 400, 210, 470, 380, 250, 420], [540, 400, 470, 430, 420, 500, 250, 420], BLUE, VIOLET), silk('cb', [0, 560, 150, 420, 190, 560, 330, 430], [0, 700, 190, 640, 270, 600, 330, 430], VIOLET, BLUE), ring(130, 340, 46), flower(400, 560, 1.25), flower(464, 624, 0.85), flower(60, 250, 0.7), specks(r, 16, 220, 670), h('path', { d: 'M22 0V700', stroke: GOLD, 'stroke-width': 1.5 }));
+    return scene(box(0, 0, 540, 700, C.page), silk('ca', [540, 150, 400, 210, 470, 380, 250, 420], [540, 400, 470, 430, 420, 500, 250, 420], BLUE, VIOLET), silk('cb', [0, 560, 150, 420, 190, 560, 330, 430], [0, 700, 190, 640, 270, 600, 330, 430], VIOLET, BLUE), ring(130, 340, 46), flower(400, 560, 1.25), flower(464, 624, 0.85), h('g', { class: 'high' }, flower(60, 250, 0.7)), specks(r, 16, 220, 670), h('path', { d: 'M22 0V700', stroke: GOLD, 'stroke-width': 1.5 }));
   }
   function back() {
     const r = rng('back 2027');

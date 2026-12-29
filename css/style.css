@@ -336,3 +336,5 @@ h1,h2,.title{line-height:1.2}
 .t-index .body{gap:8px}.k-chain svg{max-height:225px}.k-book .body{gap:10px}
 .beside>div{min-width:0}.beside .in{min-width:0;width:100%}
 @media (max-width:1000px){.beside{gap:14px}.beside .stars button{flex:1;width:auto;min-width:0;padding:2px}.title{font-size:25px}.edit>.inline>span{display:none}.squares.n6 button{padding:1px;font-size:9.5px}.tiles button{padding:0}}
+/* squarish windows crop the top of the artwork, so drop what would sit under the title */
+@media (max-width:1000px) and (min-aspect-ratio:7/10){.scene .high{display:none}}
