@@ -8,7 +8,7 @@
   const SECTIONS = [['year', 'The year'], ['academic', 'Academic'], ['daily', 'Daily life'], ['books', 'Books'], ['music', 'Music'], ['screen', 'Films'], ['maths', 'Maths']];
   const ACADEMIC = new Set(['academic', 'paperyear', 'classes', 'resolutions']);
   const PARTS = ['daily', 'books', 'music', 'screen', 'maths'];
-  const KINDS = ['week', 'habits', 'joys', 'bingo', 'blank', 'shelf', 'dice', 'book', 'lines', 'repeat', 'mixtape', 'album', 'films', 'moviedice', 'proofmap', 'proof', 'papers', 'chain', 'walk'];
+  const KINDS = ['week', 'habits', 'joys', 'bingo', 'blank', 'shelf', 'dice', 'bookbingo', 'book', 'lines', 'repeat', 'mixtape', 'album', 'films', 'moviedice', 'proofmap', 'proof', 'papers', 'chain', 'walk'];
   const ui = {};       // things a page remembers while the journal is open
   let at = 0;          // index of the page being looked at
   let flying = null;   // the turn in progress
@@ -16,7 +16,7 @@
 
   // January starts with these. They are only saved once you write on them.
   const STARTERS = {};
-  ['week', 'habits', 'shelf', 'lines', 'repeat', 'mixtape', 'films', 'proofmap', 'papers', 'chain', 'walk', 'dice', 'bingo', 'moviedice'].forEach((kind, o) => { STARTERS['p-start-' + kind] = { kind, m: 0, o, title: '' }; });
+  ['week', 'habits', 'shelf', 'lines', 'repeat', 'mixtape', 'films', 'proofmap', 'papers', 'chain', 'walk', 'dice', 'bingo', 'moviedice', 'bookbingo'].forEach((kind, o) => { STARTERS['p-start-' + kind] = { kind, m: 0, o, title: '' }; });
 
   // Every date has one page, 'p-day-<date>'. It is saved once you write on it, so two
   // devices opening the same morning never make two pages or overwrite a finished plan.

@@ -28,6 +28,6 @@ Use **Settings** in the journal to download a backup file or restore one.
 - `js/pages.js`, `js/more.js`, `js/year.js`: every kind of page
 - `js/book.js`: page order, flipping, tabs
 - `js/store.js`: saving, sync, sign-in, backup
-- `js/covers.js`: real covers. Titles you type are looked up at Apple's music catalogue and Open Library
+- `js/covers.js`: real covers and synopses. Titles you type are looked up at Apple Music, Open Library, Wikipedia (films) and TVmaze (shows)
 - `js/art.js`: the artwork, drawn by code from random walks
 - `css/style.css`: the look

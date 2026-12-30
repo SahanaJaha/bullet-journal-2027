@@ -469,3 +469,10 @@ dialog .covers button{height:auto;padding:5px;display:flex;flex-direction:column
 dialog a{color:var(--yellow)}
 @media (max-width:1000px){.beside>.cov{width:110px!important;height:auto!important;align-self:start}.k-book .beside>.cov{aspect-ratio:3/4}.k-album .beside>.cov{aspect-ratio:1}.fact .cov{width:34px!important;height:auto!important}}
 @media (max-width:700px){.facts{grid-template-columns:1fr}.fact .cov{width:46px!important}.fact:has(.cov:not([hidden])) textarea{padding-right:60px}}
+/* synopses */
+.about{font-size:14px;line-height:1.4;min-width:0;flex:1}.beside+.about,.rollrow+.about{flex:none}
+.about p{margin:0;overflow-wrap:anywhere}.about.short:not(.open) p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.edit .about.short:not(.open) p{-webkit-line-clamp:4}
+.about>div{display:flex;gap:14px;align-items:center;font-size:13px}.about a{color:#cfc6a6}.about .link{padding:2px 0;font-size:13px}
+.inline.top{align-items:flex-start}
+.bought{display:flex;flex-wrap:wrap;gap:6px 14px}.bought li{display:flex;align-items:center;gap:8px;font-size:14px}

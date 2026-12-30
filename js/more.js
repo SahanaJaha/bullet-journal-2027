@@ -1,7 +1,7 @@
 // Classes, resolutions, pages read, films, bingo and book dice.
 (() => {
   const { h, C, COLS, MONTHS, DAYS, YEAR, daysIn, iso, parse, plus, monday, today, art, store } = BJ;
-  const { cover } = BJ.covers;
+  const { about, cover } = BJ.covers;
   const { fixed, kinds, bits } = BJ.pages, { input, area, field, btn, cross, adder, drop, col, short, month, saveMonth } = bits;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const on = (x) => ({ 'aria-pressed': String(!!x) });
@@ -87,9 +87,26 @@
     const edit = p.ui.tick ? '' : sel == null ? h('p', {}, 'Tap a square to write in it.') : h('form', { class: 'adder', onsubmit: (e) => { e.preventDefault(); const i = e.target.elements[0]; set(sel, { t: i.value.trim(), ...(i.value.trim() ? {} : { done: false }) }); p.ui.sq = next(); BJ.refocus = o.ask; p.redraw(); } }, h('input', { type: 'text', class: 'in', placeholder: o.ask, 'aria-label': o.ask, value: text(sel) }), h('button', { type: 'submit' }, 'Save, then next'));
     return { grid, modes, edit, set };
   }
+  function linesOf(d, n = 5, free = 12) {
+    const got = (i) => i === free || !!d.list[i]?.done, r = Array.from({ length: n }, (_, i) => i);
+    return [...r.map((a) => r.map((b) => a * n + b)), ...r.map((a) => r.map((b) => b * n + a)), r.map((a) => a * (n + 1)), r.map((a) => (a + 1) * (n - 1))].filter((l) => l.every(got)).length;
+  }
+  // book bingo: every finished row, column or diagonal earns one new book
+  const IDEAS = ['An author new to me', 'A book over 500 pages', 'Under 200 pages', 'In another tongue first', 'A classic', 'New in 2027', 'Science or maths', 'A book from a friend', 'Poems or a play', 'A memoir', 'Set in India', 'A prize winner', 'Finish in a weekend', 'On my shelf for a year', 'A mystery', 'Science fiction', 'A one-word title', 'From the library', 'Short stories', 'Reread a favourite', 'Read outdoors', 'Picked by its cover', 'About music', 'Became a film'];
+  function bookbingo(p) {
+    const { d, save } = p, earned = linesOf(d), bought = (d.bought ||= []), left = earned - bought.length, books = (n) => `${n} ${n === 1 ? 'book' : 'books'}`;
+    const s = squares(p, d, save, 5, { free: 12, ask: 'A book or a reading challenge', tick: (i, set) => { set(i, { done: !d.list[i].done }); const more = linesOf(d) - earned; if (more > 0) BJ.toast(`Bingo! You earned ${more === 1 ? 'a new book' : books(more)}.`); } });
+    const blank = Array.from({ length: 25 }, (_, i) => i).filter((i) => i !== 12 && !d.list[i]?.t);
+    const fill = () => { const used = new Set(d.list.map((x) => x?.t)), ideas = IDEAS.filter((t) => !used.has(t)).sort(() => Math.random() - 0.5); blank.forEach((i) => { if (ideas.length) s.set(i, { t: ideas.pop() }); }); p.redraw(); };
+    const year = BJ.book.list().filter((x) => x.kind === 'bookbingo' && x.id !== p.id), all = year.reduce((n, x) => n + linesOf({ list: x.d.list || [] }), earned);
+    return [h('p', {}, earned ? [h('b', {}, `${books(earned)} earned, ${bought.length} bought.`), left > 0 ? ` You can buy ${left === 1 ? 'one' : left} now.` : ' Finish another line for the next one.'] : 'Finish a row, column or diagonal and buy yourself a new book.', all > earned ? ` ${all} earned this year.` : ''),
+      left > 0 ? adder('The book I bought', (t) => { bought.push({ t }); save(); p.redraw(); }) : '',
+      bought.length ? h('ul', { class: 'bought' }, bought.map((b, i) => h('li', {}, cover(b, 'book', { w: 30, h: 42, title: () => b.t, save }), h('span', {}, b.t), cross('Remove ' + b.t, () => drop(bought, i, p, b.t))))) : '',
+      s.modes, s.grid, s.edit, blank.length && !p.ui.tick ? btn('Fill empty squares with ideas', fill, { class: 'plain' }) : ''];
+  }
   function bingo(p, d, save) {
-    const n = 5, free = 12, got = (i) => i === free || !!d.list[i]?.done, r = [0, 1, 2, 3, 4];
-    const lines = [...r.map((a) => r.map((b) => a * n + b)), ...r.map((a) => r.map((b) => b * n + a)), r.map((a) => a * 6), r.map((a) => 4 + a * 4)].filter((l) => l.every(got)).length;
+    const n = 5, free = 12;
+    const lines = linesOf(d);
     const s = squares(p, d, save, n, { free, ask: 'Something to do', tick: (i, set) => set(i, { done: !d.list[i].done }) }), k = d.list.filter((x, i) => x?.done && i !== free).length;
     return [s.modes, s.grid, s.edit, h('p', { class: 'sorry' }, h('b', {}, k), 'of 24 done', lines ? [', with ', h('b', {}, ' ' + lines), lines === 1 ? 'line. Bingo!' : 'lines. Bingo!'] : '')];
   }
@@ -110,8 +127,8 @@
       if (!still.matches) for (let k = 0; k < 9; k++) { show(any(), any()); await new Promise((r) => setTimeout(r, 70 + k * 12)); }
       d.pick = i; save(); p.redraw();
     }, { class: 'roll', disabled: !left.length });
-    const b = pick != null && d.list[pick];
-    return [h('div', { class: 'rollrow' }, faces, h('div', { 'aria-live': 'polite' }, b ? [film ? '' : cover(b, 'book', { w: 44, h: 60, title: () => b.t, save }), h('b', {}, b.t), `Row ${Math.floor(pick / 6) + 1}, column ${(pick % 6) + 1}`] : left.length ? 'The red die picks the row, the blue one the column.' : film ? 'Fill some squares with films and shows to watch.' : 'Fill some squares with books people recommend.'), roll), b && !b.done ? btn(film ? 'I watched it' : 'I finished it', () => { tick(pick, s.set); d.pick = null; save(); p.redraw(); }, { class: 'plain' }) : '', s.modes, s.grid, s.edit];
+    const b = pick != null && d.list[pick], type = film ? 'screen' : 'book', story = b ? about(b, type, () => b.t, () => '', true) : '';
+    return [h('div', { class: 'rollrow' }, faces, h('div', { 'aria-live': 'polite' }, b ? [cover(b, type, { w: 44, h: 60, title: () => b.t, save, about: story }), h('b', {}, b.t), `Row ${Math.floor(pick / 6) + 1}, column ${(pick % 6) + 1}`] : left.length ? 'The red die picks the row, the blue one the column.' : film ? 'Fill some squares with films and shows to watch.' : 'Fill some squares with books people recommend.'), roll), story, b && !b.done ? btn(film ? 'I watched it' : 'I finished it', () => { tick(pick, s.set); d.pick = null; save(); p.redraw(); }, { class: 'plain' }) : '', s.modes, s.grid, s.edit];
   }
 
   // ---- films and shows ----
@@ -122,13 +139,13 @@
   const mark = (n) => (n ? '★'.repeat(Math.floor(n)) + (n % 1 ? '½' : '') : 'Not rated');
   // others: things recorded on monthly pages, shown on the year's page and opened there
   function films(p, others = [], book) {
-    const { d, save } = p, i = p.ui.pick, x = d.list[i], rated = [...d.list, ...others].filter((f) => f.stars), kind = book ? 'book ' : 'film ';
+    const { d, save } = p, i = p.ui.pick, x = d.list[i], rated = [...d.list, ...others].filter((f) => f.stars), type = (f) => (book ? 'book' : f.show == null ? 'screen' : f.show ? 'show' : 'film'), by = (f) => (book ? f.by : ''), story = x ? about(x, type(x), () => x.t, () => by(x), true) : '';
     const shelf = [...d.list.map((f, k) => ({ f, k })), ...others.map((f) => ({ f }))]; if (others.length || book) shelf.sort((a, b) => (b.f.on || '').localeCompare(a.f.on || ''));
     const avg = rated.reduce((s, f) => s + f.stars, 0) / rated.length;
     const count = Array.from({ length: 10 }, (_, k) => rated.filter((f) => f.stars === (k + 1) / 2).length), top = Math.max(1, ...count);
     return [adder(book ? 'Add a book I finished' : 'Add a film or show', (t) => { d.list.unshift({ t, on: bits.dayIn(p.m), stars: 0 }); p.ui.pick = 0; save(); p.redraw(); }),
-      x ? h('div', { class: 'edit' }, book ? cover(x, 'book', { w: 72, h: 98, title: () => x.t, by: () => x.by, save, after: p.redraw }) : '', h('input', { type: 'text', class: 'in', 'aria-label': 'Title', value: x.t, onchange: (e) => { x.t = e.target.value.trim() || x.t; save(); p.redraw(); } }), h('div', { class: 'inline' }, half(x, p), h('span', {}, mark(x.stars))), h('p', { class: 'small' }, 'Tap a star twice for a half.'), h('div', { class: 'inline' }, book ? input(x, 'by', 'Author', save, { onchange: (e) => e.target.closest('.edit').querySelector('.cov').refresh() }) : '', h('input', { type: 'date', class: 'in', 'aria-label': book ? 'Finished on' : 'Watched on', value: x.on ?? '', onchange: (e) => { x.on = e.target.value; save(); } }), !book && ['film', 'show'].map((k) => btn(k === 'film' ? 'Film' : 'Show', () => { x.show = k === 'show'; save(); p.redraw(); }, { class: 'chip', ...on(!!x.show === (k === 'show')) })), btn('Loved it', () => { x.love = !x.love; save(); p.redraw(); }, { class: 'chip', ...on(x.love) }), btn(book ? 'Reread' : 'Rewatch', () => { x.again = !x.again; save(); p.redraw(); }, { class: 'chip', ...on(x.again) })), area(x, 'say', 'What did you think?', save, { rows: 3 }), h('div', { class: 'steps' }, btn('Done', () => { p.ui.pick = null; p.redraw(); }), btn('Remove', () => { p.ui.pick = null; drop(d.list, i, p, x.t); }))) : '',
-      shelf.length ? h('div', { class: 'posters' }, shelf.map(({ f, k }) => h('button', { type: 'button', ...on(k != null && k === i), onclick: () => { if (k == null) return BJ.book.toPage(f.page); p.ui.pick = k === i ? null : k; p.redraw(); } }, book ? cover(f, 'book', { w: 98, h: 132, title: () => f.t, by: () => f.by, tap: false }) : art.plate(kind + f.t, 98, 132), h('b', {}, f.t), h('span', {}, (book && !f.stars ? '' : mark(f.stars)) + (f.love ? ' ♥' : ''))))) : h('p', {}, book ? 'Every book you finish this year goes here, including the ones you tick off on monthly pages.' : 'Each thing you watch gets a poster, a rating out of five and room for a short review.'),
+      x ? h('div', { class: 'edit' }, h('div', { class: 'inline top' }, cover(x, type(x), { w: 72, h: 98, title: () => x.t, by: () => by(x), save, after: p.redraw, found: (r) => { if (!book && x.show == null) document.querySelectorAll('#book .edit [data-show]').forEach((k) => k.setAttribute('aria-pressed', String((k.dataset.show === 'show') === !!r?.tv))); } }), story), h('input', { type: 'text', class: 'in', 'aria-label': 'Title', value: x.t, onchange: (e) => { x.t = e.target.value.trim() || x.t; save(); p.redraw(); } }), h('div', { class: 'inline' }, half(x, p), h('span', {}, mark(x.stars))), h('p', { class: 'small' }, 'Tap a star twice for a half.'), h('div', { class: 'inline' }, book ? input(x, 'by', 'Author', save, { onchange: (e) => { e.target.closest('.edit').querySelector('.cov').refresh(); story.refresh(); } }) : '', h('input', { type: 'date', class: 'in', 'aria-label': book ? 'Finished on' : 'Watched on', value: x.on ?? '', onchange: (e) => { x.on = e.target.value; save(); } }), !book && ['film', 'show'].map((k) => btn(k === 'film' ? 'Film' : 'Show', () => { x.show = k === 'show'; save(); p.redraw(); }, { class: 'chip', 'data-show': k, ...on(!!x.show === (k === 'show')) })), btn('Loved it', () => { x.love = !x.love; save(); p.redraw(); }, { class: 'chip', ...on(x.love) }), btn(book ? 'Reread' : 'Rewatch', () => { x.again = !x.again; save(); p.redraw(); }, { class: 'chip', ...on(x.again) })), area(x, 'say', 'What did you think?', save, { rows: 3 }), h('div', { class: 'steps' }, btn('Done', () => { p.ui.pick = null; p.redraw(); }), btn('Remove', () => { p.ui.pick = null; drop(d.list, i, p, x.t); }))) : '',
+      shelf.length ? h('div', { class: 'posters' }, shelf.map(({ f, k }) => h('button', { type: 'button', ...on(k != null && k === i), onclick: () => { if (k == null) return BJ.book.toPage(f.page); p.ui.pick = k === i ? null : k; p.redraw(); } }, cover(f, type(f), { w: 98, h: 132, title: () => f.t, by: () => by(f), tap: false, seed: book ? '' : 'film ' }), h('b', {}, f.t), h('span', {}, (book && !f.stars ? '' : mark(f.stars)) + (f.love ? ' ♥' : ''))))) : h('p', {}, book ? 'Every book you finish this year goes here, including the ones you tick off on monthly pages.' : 'Each thing you watch gets a poster, a rating out of five and room for a short review.'),
       rated.length ? h('div', { class: 'hist' }, h('div', { role: 'img', 'aria-label': 'How often you gave each rating' }, count.map((c, k) => h('i', { title: `${(k + 1) / 2} stars: ${c}`, style: `height:${6 + (44 * c) / top}px` }))), h('span', {}, h('b', {}, avg.toFixed(1)), ` average from ${rated.length}`)) : ''];
   }
 
@@ -138,6 +155,6 @@
     for (const kind of ['films', 'moviedice']) for (const x of pages) if (x.kind === kind) for (const f of x.d.list || []) if (f?.t && (kind === 'films' || (f.done && !seen.has(low(f.t))))) { others.push({ ...f, page: x.id }); seen.add(low(f.t)); }
     return [h('h2', {}, 'Films and shows'), ...films({ ...p, d: d.v, save: d.save }, others)]; };
 
-  const add = { bingo: { group: 'daily', name: 'Bingo', hint: 'A bucket list for the month', fresh: () => ({ list: [] }), draw: (p) => bingo(p, p.d, p.save) }, dice: { group: 'books', name: 'Book dice', hint: 'Roll for your next read', fresh: () => ({ list: [] }), draw: (p) => dice(p) }, moviedice: { group: 'screen', name: 'Movie dice', hint: 'Roll for what to watch', fresh: () => ({ list: [] }), draw: (p) => dice(p, true) }, films: { group: 'screen', name: 'Films and shows', hint: 'Rated out of five', fresh: () => ({ list: [] }), draw: (p) => films(p) } };
+  const add = { bingo: { group: 'daily', name: 'Bingo', hint: 'A bucket list for the month', fresh: () => ({ list: [] }), draw: (p) => bingo(p, p.d, p.save) }, dice: { group: 'books', name: 'Book dice', hint: 'Roll for your next read', fresh: () => ({ list: [] }), draw: (p) => dice(p) }, bookbingo: { group: 'books', name: 'Book bingo', hint: 'A line earns a new book', fresh: () => ({ list: [], bought: [] }), draw: bookbingo }, moviedice: { group: 'screen', name: 'Movie dice', hint: 'Roll for what to watch', fresh: () => ({ list: [] }), draw: (p) => dice(p, true) }, films: { group: 'screen', name: 'Films and shows', hint: 'Rated out of five', fresh: () => ({ list: [] }), draw: (p) => films(p) } };
   Object.assign(kinds, add);
 })();

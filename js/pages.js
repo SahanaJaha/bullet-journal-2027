@@ -35,7 +35,7 @@
     for (let m = 0; m < 12; m++) { const mo = month(m); for (let d = 1; d <= daysIn(m); d++) { const s = iso(new Date(YEAR, m, d)); grid.append(art.box(28 + m * 35, (d - 1) * 16, 30, 13, colour(mo, d) || '#1d1b2e', { 'data-day': s, ...(s === sel ? { stroke: C.yellow, 'stroke-width': 3 } : {}) })); } }
     return grid;
   }
-  const { cover, pictureOf, secure } = BJ.covers;
+  const { about, cover, pictureOf, secure } = BJ.covers;
   // a picture inside a drawing, added when it arrives
   function pictureIn(svg, o, kind, t, by, attrs, first) { pictureOf(o, kind, t, by).then((r) => { if (!secure(r?.img)) return; const img = h('image', { ...attrs, href: r.img, preserveAspectRatio: 'xMidYMid slice' }); if (first) svg.firstChild.after(img); else svg.append(img); }); return svg; }
   const words = (s) => String(s || '').trim();
@@ -149,7 +149,7 @@
     },
     book: {
       group: 'books', name: 'Book', hint: 'Notes and a rating', fresh: () => ({}), title: (d) => words(d.title) || 'A book',
-      draw: (p) => [h('div', { class: 'beside' }, cover(p.d, 'book', { w: 150, h: 200, title: () => p.d.title, by: () => p.d.by, save: p.save }), h('div', {}, input(p.d, 'title', 'Title', p.save, { onchange: p.redraw }), input(p.d, 'by', 'Author', p.save, { onchange: (e) => e.target.closest('.beside').querySelector('.cov').refresh() }), field('Finished', h('input', { type: 'date', class: 'in', value: p.d.on ?? '', onchange: (e) => { p.d.on = e.target.value; p.save(); } })), starsRow(p.d, p))), field('What stayed with me', area(p.d, 'text', 'Notes', p.save, { rows: 5 })), field('Favourite line', area(p.d, 'line', 'Copy it out here', p.save, { rows: 2 })), field('Pairs with', input(p.d, 'pair', 'Music, weather, a snack', p.save))],
+      draw: (p) => { const story = about(p.d, 'book', () => p.d.title, () => p.d.by, true); return [h('div', { class: 'beside' }, cover(p.d, 'book', { w: 150, h: 200, title: () => p.d.title, by: () => p.d.by, save: p.save, about: story }), h('div', {}, input(p.d, 'title', 'Title', p.save, { onchange: p.redraw }), input(p.d, 'by', 'Author', p.save, { onchange: (e) => { e.target.closest('.beside').querySelector('.cov').refresh(); story.refresh(); } }), field('Finished', h('input', { type: 'date', class: 'in', value: p.d.on ?? '', onchange: (e) => { p.d.on = e.target.value; p.save(); } })), starsRow(p.d, p))), story, field('What stayed with me', area(p.d, 'text', 'Notes', p.save, { rows: 4 })), field('Favourite line', area(p.d, 'line', 'Copy it out here', p.save, { rows: 2 })), field('Pairs with', input(p.d, 'pair', 'Music, weather, a snack', p.save))]; },
     },
     lines: {
       group: 'books', name: 'Lines I kept', hint: 'Sentences worth saving', fresh: () => ({ list: [] }),
