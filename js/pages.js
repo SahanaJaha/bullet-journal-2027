@@ -35,6 +35,9 @@
     for (let m = 0; m < 12; m++) { const mo = month(m); for (let d = 1; d <= daysIn(m); d++) { const s = iso(new Date(YEAR, m, d)); grid.append(art.box(28 + m * 35, (d - 1) * 16, 30, 13, colour(mo, d) || '#1d1b2e', { 'data-day': s, ...(s === sel ? { stroke: C.yellow, 'stroke-width': 3 } : {}) })); } }
     return grid;
   }
+  const { cover, pictureOf, secure } = BJ.covers;
+  // a picture inside a drawing, added when it arrives
+  function pictureIn(svg, o, kind, t, by, attrs, first) { pictureOf(o, kind, t, by).then((r) => { if (!secure(r?.img)) return; const img = h('image', { ...attrs, href: r.img, preserveAspectRatio: 'xMidYMid slice' }); if (first) svg.firstChild.after(img); else svg.append(img); }); return svg; }
   const words = (s) => String(s || '').trim();
   const short = (d) => d.getDate() + ' ' + MONTHS[d.getMonth()];
 
@@ -78,6 +81,9 @@
     picker: (p, m) => [h('h2', {}, 'Add a page'), h('p', {}, 'It goes into ' + MONTHS[m] + '.'), h('div', { class: 'picker' }, GROUPS.map(([g, name]) => [h('h3', {}, name), h('div', {}, Object.entries(kinds).filter(([, k]) => k.group === g).map(([id, k], i) => btn(k.name, () => BJ.book.addPage(id, m), { title: k.hint })))]))],
   };
 
+  const songCover = (x, p, size, kind = 'song') => cover(x, kind, { w: size, h: size, seed: 'lp ', title: () => x.t, save: p.save });
+  const recover = (e) => e.target.parentNode.querySelector('.cov').refresh();
+
   // ---- pages you add ----
   // the four areas a day's plan has to cover, and the things to look after
   const AREAS = [['work', 'Coursework', C.yellow, 'Add coursework'], ['research', 'Research', C.pink, 'Add research'], ['fun', 'Recreation', C.sky, 'A book to read'], ['social', 'Social life', C.green, 'Someone to see']];
@@ -90,13 +96,17 @@
       draw(p) {
         const { d, save } = p, plan = (d.plan ||= {}), care = (d.care ||= {}), left = missing(d), all = AREAS.flatMap(([k]) => plan[k] || []);
         const change = () => { const held = BJ.book.due(); save(); p.redraw(); BJ.book.planned(held); };
-        const block = (k, name, c) => h('label', { style: '--c:' + c }, h('b', {}, name), h('textarea', { rows: 2, value: d[k] ?? '', oninput: (e) => { d[k] = e.target.value; save(); } }));
+        const block = (k, name, c, kind) => {
+          const box = h('div', { class: 'fact', style: '--c:' + c }, h('label', {}, h('b', {}, name), h('textarea', { rows: 2, value: d[k] ?? '', oninput: (e) => { d[k] = e.target.value; save(); }, onchange: () => box.querySelector('.cov')?.refresh() })));
+          if (kind) { const o = ((d.pics ||= {})[k] ||= {}); box.append(cover(o, kind, { w: 46, h: kind === 'book' ? 62 : 46, title: () => d[k], save, quiet: true })); }
+          return box;
+        };
         return [h('div', { class: 'dayhead' }, h('input', { type: 'date', class: 'in', 'aria-label': 'Go to another day', value: d.date, min: YEAR + '-01-01', max: YEAR + '-12-31', onchange: (e) => { if (e.target.value && parse(e.target.value).getFullYear() === YEAR) BJ.book.openDay(e.target.value); } }),
           h('p', { role: 'status' }, left.length ? 'Still to plan: ' + left.join(', ') : `${all.filter((x) => x.done).length} of ${all.length} done`)),
         h('div', { class: 'plan' }, AREAS.map(([k, name, c, hint]) => h('section', { style: '--c:' + c, 'aria-label': name }, h('h3', {}, name), h('ul', {}, (plan[k] || []).map((x, i) => h('li', { class: x.done ? 'done' : '' }, h('button', { type: 'button', 'aria-pressed': String(!!x.done), 'aria-label': x.t + ' done', onclick: () => { x.done = !x.done; save(); p.redraw(); } }, x.done ? '✓' : ''), h('span', {}, x.t), cross('Remove ' + x.t, () => drop(plan[k], i, p, x.t))))), adder(hint, (t) => { (plan[k] ||= []).push({ t }); change(); })))),
         bits.lecturesOn(d.date, p.redraw), h('h3', {}, 'Looking after myself'), h('div', { class: 'care' }, CARE.map(([k, name]) => btn(name, () => { if (care[k]) delete care[k]; else care[k] = 1; save(); p.redraw(); }, { 'aria-pressed': String(!!care[k]) }))),
         h('h3', {}, 'How did today feel?'), moodPicker(d.date, p.redraw), area(d, 'text', 'What happened today?', save, { class: 'in grow' }),
-        h('details', { open: p.ui.more, ontoggle: (e) => { p.ui.more = e.target.open; } }, h('summary', {}, 'Reading, song, weather and a tiny joy'), h('div', { class: 'facts' }, block('read', 'Reading', C.yellow), block('song', 'Song', C.pink), block('sky', 'Weather', C.sky)), h('div', { class: 'joyrow' }, field('Tiny joy', input(d, 'joy', 'Something small that went right', save)), field('Pages read', h('input', { type: 'number', min: 0, max: 5000, inputmode: 'numeric', class: 'in', value: bits.pagesOn(d.date) ?? '', onchange: (e) => bits.setPages(d.date, +e.target.value) }))))];
+        h('details', { open: p.ui.more, ontoggle: (e) => { p.ui.more = e.target.open; } }, h('summary', {}, 'Reading, song, weather and a tiny joy'), h('div', { class: 'facts' }, block('read', 'Reading', C.yellow, 'book'), block('song', 'Song', C.pink, 'song'), block('sky', 'Weather', C.sky)), h('div', { class: 'joyrow' }, field('Tiny joy', input(d, 'joy', 'Something small that went right', save)), field('Pages read', h('input', { type: 'number', min: 0, max: 5000, inputmode: 'numeric', class: 'in', value: bits.pagesOn(d.date) ?? '', onchange: (e) => bits.setPages(d.date, +e.target.value) }))))];
       },
       title: (d) => { const x = parse(d.date); return DAYS[(x.getDay() + 6) % 7] + ' ' + x.getDate(); },
     },
@@ -133,13 +143,13 @@
         const rows = [[]]; let x = 6;
         d.list.forEach((b, i) => { const r = rng('spine ' + b.t), w = r.int(32, 48), H = Math.min(176, Math.max(r.int(128, 160), Math.min(b.t.length, 24) * 8 + 22)); if (x + w > 450) { rows.push([]); x = 6; } rows[rows.length - 1].push({ b, i, x, w, H }); x += w + 5; });
         while (rows.length < 2) rows.push([]);
-        const svg = h('svg', { viewBox: `0 0 456 ${rows.length * 205}`, class: 'wide', 'aria-hidden': 'true' }, rows.map((row, y) => { const base = y * 205 + 188; return [row.map(({ b, i, x, w, H }) => h('g', { class: 'spine', onclick: () => finish(b) }, art.box(x, base - H, w, H, b.done ? [...COLS, C.blue][hash(b.t) % 6] : C.page, { stroke: [...COLS, C.blue][hash(b.t) % 6], 'stroke-width': 2.5 }), h('text', { transform: `translate(${x + w / 2 + 5} ${base - 9}) rotate(-90)`, fill: b.done ? C.ink : C.text }, b.t.length > 24 ? b.t.slice(0, 22) + '…' : b.t))), art.box(0, base, 456, 11, C.text)]; }));
-        return [h('p', {}, d.list.length ? `${done} of ${d.list.length} finished. Tap a spine to colour it in.` : 'Add the books you hope to read, then colour each spine in as you finish it.'), svg, adder('Add a book', (t) => { d.list.push({ t }); save(); p.redraw(); }), d.list.length ? h('details', { open: p.ui.edit, ontoggle: (e) => { p.ui.edit = e.target.open; } }, h('summary', {}, 'Edit the list'), h('ul', { class: 'rows tight' }, d.list.map((b, i) => h('li', {}, h('button', { type: 'button', style: '--c:' + col(i), 'aria-pressed': String(!!b.done), 'aria-label': b.t + ' finished', onclick: () => finish(b) }, b.done ? '✓' : ''), h('input', { type: 'text', class: 'in', 'aria-label': 'Title', value: b.t, onchange: (e) => { b.t = e.target.value.trim() || b.t; save(); p.redraw(); } }), cross('Remove ' + b.t, () => drop(d.list, i, p, b.t)))))) : ''];
+        const svg = h('svg', { viewBox: `0 0 456 ${rows.length * 205}`, class: 'wide', 'aria-hidden': 'true' }, rows.map((row, y) => { const base = y * 205 + 188; return [row.map(({ b, i, x, w, H }) => pictureIn(h('g', { class: 'spine' + (b.done ? ' read' : ''), onclick: () => finish(b) }, art.box(x, base - H, w, H, b.done ? [...COLS, C.blue][hash(b.t) % 6] : C.page, { stroke: [...COLS, C.blue][hash(b.t) % 6], 'stroke-width': 2.5 }), h('text', { transform: `translate(${x + w / 2 + 5} ${base - 9}) rotate(-90)`, fill: b.done ? C.ink : C.text }, b.t.length > 24 ? b.t.slice(0, 22) + '…' : b.t)), b, 'book', b.t, '', { x: x + 1.5, y: base - H + 1.5, width: w - 3, height: H - 3 }, true)), art.box(0, base, 456, 11, C.text)]; }));
+        return [h('p', {}, d.list.length ? `${done} of ${d.list.length} finished. Tap a spine to colour it in.` : 'Add the books you hope to read, then colour each spine in as you finish it.'), svg, adder('Add a book', (t) => { d.list.push({ t }); save(); p.redraw(); }), d.list.length ? h('details', { open: p.ui.edit, ontoggle: (e) => { p.ui.edit = e.target.open; } }, h('summary', {}, 'Edit the list'), h('ul', { class: 'rows tight pics' }, d.list.map((b, i) => h('li', {}, h('button', { type: 'button', style: '--c:' + col(i), 'aria-pressed': String(!!b.done), 'aria-label': b.t + ' finished', onclick: () => finish(b) }, b.done ? '✓' : ''), cover(b, 'book', { w: 30, h: 42, title: () => b.t, save, after: p.redraw }), h('input', { type: 'text', class: 'in', 'aria-label': 'Title', value: b.t, onchange: (e) => { b.t = e.target.value.trim() || b.t; save(); p.redraw(); } }), cross('Remove ' + b.t, () => drop(d.list, i, p, b.t)))))) : ''];
       },
     },
     book: {
       group: 'books', name: 'Book', hint: 'Notes and a rating', fresh: () => ({}), title: (d) => words(d.title) || 'A book',
-      draw: (p) => [h('div', { class: 'beside' }, art.plate(words(p.d.title) || 'untitled', 150, 200), h('div', {}, input(p.d, 'title', 'Title', p.save, { onchange: p.redraw }), input(p.d, 'by', 'Author', p.save), field('Finished', h('input', { type: 'date', class: 'in', value: p.d.on ?? '', onchange: (e) => { p.d.on = e.target.value; p.save(); } })), starsRow(p.d, p))), field('What stayed with me', area(p.d, 'text', 'Notes', p.save, { rows: 5 })), field('Favourite line', area(p.d, 'line', 'Copy it out here', p.save, { rows: 2 })), field('Pairs with', input(p.d, 'pair', 'Music, weather, a snack', p.save))],
+      draw: (p) => [h('div', { class: 'beside' }, cover(p.d, 'book', { w: 150, h: 200, title: () => p.d.title, by: () => p.d.by, save: p.save }), h('div', {}, input(p.d, 'title', 'Title', p.save, { onchange: p.redraw }), input(p.d, 'by', 'Author', p.save, { onchange: (e) => e.target.closest('.beside').querySelector('.cov').refresh() }), field('Finished', h('input', { type: 'date', class: 'in', value: p.d.on ?? '', onchange: (e) => { p.d.on = e.target.value; p.save(); } })), starsRow(p.d, p))), field('What stayed with me', area(p.d, 'text', 'Notes', p.save, { rows: 5 })), field('Favourite line', area(p.d, 'line', 'Copy it out here', p.save, { rows: 2 })), field('Pairs with', input(p.d, 'pair', 'Music, weather, a snack', p.save))],
     },
     lines: {
       group: 'books', name: 'Lines I kept', hint: 'Sentences worth saving', fresh: () => ({ list: [] }),
@@ -150,16 +160,19 @@
       draw(p) {
         const max = Math.max(1, ...p.d.list.map((x) => x.n || 0));
         const disc = art.sketch(h('svg', { viewBox: '0 0 456 230', class: 'wide', 'aria-hidden': 'true' }, art.box(0, 0, 456, 230, C.red), art.dot(200, 115, 102, C.desk), [80, 62].map((r) => h('circle', { cx: 200, cy: 115, r, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.3, 'stroke-width': 2 })), art.dot(200, 115, 38, C.yellow), art.dot(200, 115, 5, C.desk), h('path', { d: 'M384 34v94l-94 40', fill: 'none', stroke: C.text, 'stroke-width': 8 }), art.dot(384, 34, 16, C.sky)));
-        return [disc, p.d.list.map((x, i) => h('div', { class: 'play' }, input(x, 't', 'Song or album', p.save), cross('Remove ' + x.t, () => drop(p.d.list, i, p, x.t || 'that row')), h('div', { class: 'track' }, h('div', { style: `--c:${col(i + 1)};width:${(100 * (x.n || 0)) / max}%` })), h('div', { class: 'count' }, btn('−', () => { x.n = Math.max(0, x.n - 1); p.save(); p.redraw(); }, { 'aria-label': 'One fewer play' }), h('span', {}, x.n + (x.n === 1 ? ' play' : ' plays')), btn('+', () => { x.n++; p.save(); p.redraw(); }, { 'aria-label': 'One more play' })))), adder('Add a song or album', (t) => { p.d.list.push({ t, n: 1 }); p.save(); p.redraw(); })];
+        // the most played one goes on the turntable
+        const star = [...p.d.list].sort((a, b) => (b.n || 0) - (a.n || 0))[0];
+        if (star) { disc.append(h('defs', {}, h('clipPath', { id: 'label' + p.id }, h('circle', { cx: 200, cy: 115, r: 44 })))); pictureIn(disc, star, 'any', star.t, '', { x: 156, y: 71, width: 88, height: 88, 'clip-path': `url(#label${p.id})` }); }
+        return [disc, p.d.list.map((x, i) => h('div', { class: 'play' }, songCover(x, p, 56, 'any'), input(x, 't', 'Song or album', p.save, { onchange: recover }), cross('Remove ' + x.t, () => drop(p.d.list, i, p, x.t || 'that row')), h('div', { class: 'track' }, h('div', { style: `--c:${col(i + 1)};width:${(100 * (x.n || 0)) / max}%` })), h('div', { class: 'count' }, btn('−', () => { x.n = Math.max(0, x.n - 1); p.save(); p.redraw(); }, { 'aria-label': 'One fewer play' }), h('span', {}, x.n + (x.n === 1 ? ' play' : ' plays')), btn('+', () => { x.n++; p.save(); p.redraw(); }, { 'aria-label': 'One more play' })))), adder('Song or album, artist', (t) => { p.d.list.push({ t, n: 1 }); p.save(); p.redraw(); })];
       },
     },
     mixtape: {
       group: 'music', name: 'Mixtape', hint: 'A list for the month', fresh: () => ({ label: '', list: [] }),
-      draw: (p) => [art.sketch(h('svg', { viewBox: '0 0 456 200', class: 'wide', 'aria-hidden': 'true' }, art.box(0, 0, 456, 200, C.sky), art.box(110, 18, 236, 164, C.desk, { rx: 12 }), art.box(132, 38, 192, 84, C.yellow), [184, 272].flatMap((x) => [art.dot(x, 88, 21, C.red), art.dot(x, 88, 8, C.text)]), art.path('M162 182l13-36h106l13 36z', C.pink))), field('Label', input(p.d, 'label', 'For cold bus rides', p.save)), h('ol', { class: 'rows' }, p.d.list.map((x, i) => h('li', {}, h('b', { style: '--c:' + col(i) }, i + 1), input(x, 't', 'Song', p.save), cross('Remove ' + x.t, () => drop(p.d.list, i, p, x.t || 'that song'))))), adder('Add a song', (t) => { p.d.list.push({ t }); p.save(); p.redraw(); })],
+      draw: (p) => [art.sketch(h('svg', { viewBox: '0 0 456 200', class: 'wide', 'aria-hidden': 'true' }, art.box(0, 0, 456, 200, C.sky), art.box(110, 18, 236, 164, C.desk, { rx: 12 }), art.box(132, 38, 192, 84, C.yellow), [184, 272].flatMap((x) => [art.dot(x, 88, 21, C.red), art.dot(x, 88, 8, C.text)]), art.path('M162 182l13-36h106l13 36z', C.pink))), field('Label', input(p.d, 'label', 'For cold bus rides', p.save)), h('ol', { class: 'rows pics' }, p.d.list.map((x, i) => h('li', {}, h('b', { style: '--c:' + col(i) }, i + 1), songCover(x, p, 40), input(x, 't', 'Song', p.save, { onchange: recover }), cross('Remove ' + x.t, () => drop(p.d.list, i, p, x.t || 'that song'))))), adder('Song, artist', (t) => { p.d.list.push({ t }); p.save(); p.redraw(); })],
     },
     album: {
       group: 'music', name: 'Album', hint: 'One record, properly', fresh: () => ({}), title: (d) => words(d.title) || 'An album',
-      draw: (p) => [h('div', { class: 'beside' }, art.plate('lp ' + (words(p.d.title) || 'untitled'), 180, 180), h('div', {}, input(p.d, 'title', 'Album', p.save, { onchange: p.redraw }), input(p.d, 'by', 'Artist', p.save), input(p.d, 'best', 'Best track', p.save), starsRow(p.d, p))), field('Where I was listening', input(p.d, 'where', 'The late bus, mostly', p.save)), field('What I heard', area(p.d, 'text', 'Notes', p.save, { rows: 10 }))],
+      draw: (p) => [h('div', { class: 'beside' }, cover(p.d, 'album', { w: 180, h: 180, seed: 'lp ', title: () => p.d.title, by: () => p.d.by, save: p.save }), h('div', {}, input(p.d, 'title', 'Album', p.save, { onchange: p.redraw }), input(p.d, 'by', 'Artist', p.save, { onchange: (e) => e.target.closest('.beside').querySelector('.cov').refresh() }), input(p.d, 'best', 'Best track', p.save), starsRow(p.d, p))), field('Where I was listening', input(p.d, 'where', 'The late bus, mostly', p.save)), field('What I heard', area(p.d, 'text', 'Notes', p.save, { rows: 10 }))],
     },
     proofmap: { group: 'maths', name: 'Proof map', hint: 'Which lemmas are done', fresh: () => ({ goal: '', nodes: [] }), draw: proofmap },
     proof: {

@@ -7,6 +7,8 @@
   const narrow = matchMedia('(max-width: 1000px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
   const SECTIONS = [['year', 'The year'], ['academic', 'Academic'], ['daily', 'Daily life'], ['books', 'Books'], ['music', 'Music'], ['screen', 'Films'], ['maths', 'Maths']];
   const ACADEMIC = new Set(['academic', 'paperyear', 'classes', 'resolutions']);
+  const PARTS = ['daily', 'books', 'music', 'screen', 'maths'];
+  const KINDS = ['week', 'habits', 'joys', 'bingo', 'blank', 'shelf', 'dice', 'book', 'lines', 'repeat', 'mixtape', 'album', 'films', 'moviedice', 'proofmap', 'proof', 'papers', 'chain', 'walk'];
   const ui = {};       // things a page remembers while the journal is open
   let at = 0;          // index of the page being looked at
   let flying = null;   // the turn in progress
@@ -29,8 +31,10 @@
       const p = readPage(id);
       if (p && !p.gone && kinds[p.kind]) out.push({ ...p, id, t: 'extra', key: id, section: kinds[p.kind].group, title: nameOf(p) });
     }
-    const day = (p) => (p.kind === 'day' ? p.d.date : '');
-    return out.sort((a, b) => a.m - b.m || day(a).localeCompare(day(b)) || a.o - b.o || (a.id < b.id ? -1 : 1));
+    // within a month: section by section, day pages by date, and pages that belong together side by
+    // side (dice after the shelf or films). 'at' is a place chosen with Move earlier or Move later.
+    const day = (p) => (p.kind === 'day' ? p.d.date : ''), part = (p) => PARTS.indexOf(p.section), place = (p) => p.at ?? KINDS.indexOf(p.kind);
+    return out.sort((a, b) => a.m - b.m || part(a) - part(b) || day(a).localeCompare(day(b)) || place(a) - place(b) || a.o - b.o || (a.id < b.id ? -1 : 1));
   }
   // Even numbers are right-hand pages, odd numbers are left-hand pages.
   function list() {
@@ -188,6 +192,8 @@
   }
 
   // ---- adding, moving and removing pages ----
+  // if pages in this section were moved by hand, a new one goes after them
+  const placed = (kind, m) => { const at = extras().filter((x) => x.m === m && x.section === kinds[kind].group && x.at != null).map((x) => x.at); return at.length ? { at: Math.max(...at) + 1 } : {}; };
   const last = (m) => Math.max(-1, ...extras().filter((x) => x.m === m).map((x) => x.o)) + 1;
   function addPage(kind, m, d) {
     if (kind === 'day') {
@@ -196,17 +202,17 @@
       return free ? openDay(free) : toast('Every day in ' + MONTHS[m] + ' has its page.');
     }
     const used = extras().filter((x) => x.kind === kind).map((x) => x.d.date || x.d.start), id = 'p-' + uid();
-    store.put(id, { kind, m, o: last(m), title: '', d: d || kinds[kind].fresh(m, used) });
+    store.put(id, { kind, m, o: last(m), ...placed(kind, m), title: '', d: d || kinds[kind].fresh(m, used) });
     toPage(id);
     const el = book.querySelector('.k-' + kind);
     if (el && !flying && !still.matches) el.animate([{ transform: 'translateY(-26px) rotate(-1.5deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'ease-out' });
   }
   function options(id) {
-    const p = readPage(id), sibs = extras().filter((x) => x.m === p.m && x.kind !== 'day'), i = sibs.findIndex((x) => x.id === id);
-    const swap = (n) => { const order = sibs.map((x) => x.id); order.splice(i + n, 0, order.splice(i, 1)[0]); order.forEach((x, o) => { const q = readPage(x); if (q.o !== o) { q.o = o; store.put(x, q); } }); $('dialog').close(); toPage(id); };
+    const p = readPage(id), sibs = extras().filter((x) => x.m === p.m && x.kind !== 'day' && x.section === kinds[p.kind].group), i = sibs.findIndex((x) => x.id === id);
+    const swap = (n) => { const order = sibs.map((x) => x.id); order.splice(i + n, 0, order.splice(i, 1)[0]); order.forEach((x, o) => { const q = readPage(x); if (q.at !== o) { q.at = o; store.put(x, q); } }); $('dialog').close(); toPage(id); };
     const act = (t, fn, off) => h('button', { type: 'button', disabled: off, onclick: fn }, t);
     const move = p.kind === 'day' ? [] : [act('Move earlier', () => swap(-1), i === 0), act('Move later', () => swap(1), i === sibs.length - 1),
-      h('label', { class: 'field' }, h('b', {}, 'Month'), h('select', { onchange: (e) => { p.m = +e.target.value; p.o = last(p.m); store.put(id, p); $('dialog').close(); toPage(id); } }, MONTHS.map((m, k) => h('option', { value: k, selected: k === p.m }, m))))];
+      h('label', { class: 'field' }, h('b', {}, 'Month'), h('select', { onchange: (e) => { p.m = +e.target.value; p.o = last(p.m); delete p.at; Object.assign(p, placed(p.kind, p.m)); store.put(id, p); $('dialog').close(); toPage(id); } }, MONTHS.map((m, k) => h('option', { value: k, selected: k === p.m }, m))))];
     dialog(nameOf(p), ...move,
       act('Remove this page', () => { store.put(id, { ...p, gone: true }); $('dialog').close(); opened.delete(id); settle(); toast('Removed ' + nameOf(p) + '.', 'Undo', () => { store.put(id, p); toPage(id); }); morning(); }));
   }

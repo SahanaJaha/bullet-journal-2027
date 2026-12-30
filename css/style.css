@@ -149,7 +149,8 @@ textarea.in:focus,.tiles input:focus,.swatches input:focus,.facts textarea:focus
 .picker b{display:block;font-size:15px;margin-bottom:2px}
 
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.facts label{border:1.5px solid var(--c);color:var(--c,var(--yellow));padding:9px 11px}
+.fact{position:relative;border:1.5px solid var(--c)}
+.facts label{display:block;color:var(--c,var(--yellow));padding:9px 11px}
 .facts textarea{color:var(--text);width:100%;border:0;background:none;padding:0;resize:none;display:block;line-height:1.25}
 .habit>div:first-child{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px}
 .habit .in{font-weight:700;border-color:transparent;padding:4px 0}
@@ -444,3 +445,27 @@ h1,h2,.title{line-height:1.2}
 }
 .goals .in{padding:9px 0 0}
 .t-letter .big{grid-template-columns:1fr}
+
+/* covers */
+.cov{display:block;flex:none;padding:0;background:var(--panel);overflow:hidden;line-height:0}
+.cov img{width:100%;height:100%;object-fit:cover;display:block}.cov svg{width:100%!important;height:100%!important}
+button.cov:hover{outline:2px solid var(--yellow)}
+.rows.pics>li{grid-template-columns:44px auto 1fr auto;column-gap:4px;align-items:center}
+.rows.pics .cov{margin:3px 0}
+.play{grid-template-columns:auto 1fr auto}.play>.cov{grid-row:1/3}
+.fact .cov{position:absolute;right:7px;top:8px}.fact:has(.cov:not([hidden])) textarea{padding-right:48px;font-size:14.5px}
+.spine image{opacity:.38}.spine.read image{opacity:.95}
+.spine rect{pointer-events:all}
+.spine text{paint-order:stroke;stroke:#12111c;stroke-width:4px;stroke-linejoin:round}
+.spine.read text{fill:#fff!important;paint-order:stroke;stroke:#12111c;stroke-width:5px;stroke-linejoin:round}
+.rollrow .cov{float:left;margin-right:10px}
+.edit>.cov{align-self:start}
+.posters .cov{width:100%!important;height:auto!important;aspect-ratio:98/132}
+.covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-height:46vh;overflow:auto}
+.covers p{grid-column:1/-1}
+dialog .covers button{height:auto;padding:5px;display:flex;flex-direction:column;text-align:left;font-weight:400;font-size:13px;line-height:1.2;gap:3px}
+.covers img{width:100%;height:112px;object-fit:contain;background:var(--page)}
+.covers b,.covers span{max-width:100%;overflow-wrap:anywhere}
+dialog a{color:var(--yellow)}
+@media (max-width:1000px){.beside>.cov{width:110px!important;height:auto!important;align-self:start}.k-book .beside>.cov{aspect-ratio:3/4}.k-album .beside>.cov{aspect-ratio:1}.fact .cov{width:34px!important;height:auto!important}}
+@media (max-width:700px){.facts{grid-template-columns:1fr}.fact .cov{width:46px!important}.fact:has(.cov:not([hidden])) textarea{padding-right:60px}}

@@ -85,10 +85,10 @@
   // book covers and record sleeves made from the title
   function plate(title, w, H) {
     const r = rng('plate ' + title), cols = [...COLS, C.blue].sort(() => r() - 0.5), kids = [box(0, 0, w, H, cols[0])];
-    const kind = hash(title) % 4;
+    const kind = hash(title) % 4, gap = Math.min(5, w / 20);
     if (kind === 0) for (let i = 4; i > 0; i--) kids.push(dot(w / 2, H * 0.46, i * w * 0.1, cols[i % 5 + (i % 5 ? 0 : 1)]));
     if (kind === 1) kids.push(dot(w * 0.65, H * 0.33, w * 0.2, cols[1]), path(ridge(r, Math.round(H * 0.55), 9, w, H, 10), cols[2]), path(ridge(r, Math.round(H * 0.75), 8, w, H, 10), cols[3]));
-    if (kind === 2) for (let y = 0; y < 5; y++) for (let x = 0; x < 4; x++) kids.push(r() < 0.5 ? dot((x + 0.5) * w / 4, (y + 0.5) * H / 5, w / 9, cols[1 + r.int(0, 3)]) : box(x * w / 4 + 5, y * H / 5 + 5, w / 4 - 10, H / 5 - 10, cols[1 + r.int(0, 3)]));
+    if (kind === 2) for (let y = 0; y < 5; y++) for (let x = 0; x < 4; x++) kids.push(r() < 0.5 ? dot((x + 0.5) * w / 4, (y + 0.5) * H / 5, w / 9, cols[1 + r.int(0, 3)]) : box(x * w / 4 + gap, y * H / 5 + gap, w / 4 - 2 * gap, H / 5 - 2 * gap, cols[1 + r.int(0, 3)]));
     if (kind === 3) kids.push(path(`M${w * 0.2} ${H}V${H * 0.45}a${w * 0.3} ${w * 0.3} 0 0 1 ${w * 0.6} 0V${H}z`, cols[1]), path(`M${w * 0.34} ${H}V${H * 0.5}a${w * 0.16} ${w * 0.16} 0 0 1 ${w * 0.32} 0V${H}z`, C.ink), dot(w / 2, H * 0.55, w * 0.06, cols[2]));
     return sketch(h('svg', { viewBox: `0 0 ${w} ${H}`, 'aria-hidden': 'true', style: `width:${w}px;flex:none` }, kids));
   }

@@ -8,7 +8,7 @@ window.BJ = {};
   const COLS = [C.yellow, C.pink, C.sky, C.green, C.red];
   const MOODS = [['Glowing', C.yellow, 1], ['Good', C.pink, 1], ['Steady', C.sky, 0], ['Tired', C.green, -1], ['Rough', C.red, -1]];
 
-  const SVG = new Set(['svg', 'path', 'circle', 'rect', 'g', 'text', 'line', 'ellipse', 'defs', 'marker', 'linearGradient', 'stop', 'clipPath']);
+  const SVG = new Set(['svg', 'path', 'circle', 'rect', 'g', 'text', 'line', 'ellipse', 'defs', 'marker', 'linearGradient', 'stop', 'clipPath', 'image']);
   // h('div', { class: 'x', onclick: fn }, 'text', child, [more])
   // Text always goes in as text, never as markup.
   function h(tag, attrs, ...kids) {
