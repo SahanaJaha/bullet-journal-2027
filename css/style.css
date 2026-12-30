@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--ink:#15131f;--text:#f6efd8;--page:#12111c;--panel:#1d1b2e;--desk:#12304a;--line:#9a8a58;--fine:#5d5330;--yellow:#f2c230;--k:1}
+:root{color-scheme:dark;--ink:#15131f;--text:#f6efd8;--page:#12111c;--panel:#1d1b2e;--desk:#12304a;--line:#9c9170;--fine:#5d5330;--yellow:#f3d483;--k:1}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -27,7 +27,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 #months [aria-current]{transform:none;background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
 [data-end=front] nav,[data-end=end] nav{visibility:hidden}
 #bar{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;align-items:center;gap:10px}
-#bar button{height:46px;padding:0 16px;background:none;border:1.5px solid #f2c23099}
+#bar button{height:46px;padding:0 16px;background:none;border:1.5px solid #f3d48399}
 #where{width:250px;text-align:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #bar #add{background:var(--yellow);color:var(--ink)}
 .locked #bar button:not(#toggle){display:none}
@@ -156,7 +156,7 @@ textarea.in:focus,.tiles input:focus,.swatches input:focus,.facts textarea:focus
 .habit .in{font-weight:700;border-color:transparent;padding:4px 0}
 .habit .x{height:32px}
 .dots{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
-.dots button{aspect-ratio:1;padding:0;border-radius:50%;background:none;border:2px solid #7d7048;color:#cfc6a6;font-size:11px;font-weight:400}
+.dots button{aspect-ratio:1;padding:0;border-radius:50%;background:none;border:2px solid #857b5f;color:#cfc6a6;font-size:11px;font-weight:400}
 .dots [aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--ink);font-weight:700}
 .beside{display:flex;gap:20px}
 .beside>div{flex:1;display:flex;flex-direction:column;gap:6px}
@@ -255,18 +255,18 @@ dialog code{overflow-wrap:anywhere;user-select:all}
 .attend{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px}
 .attend>b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attend>div{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px}
-.attend i,.legend i{width:12px;height:12px;border:2px solid #7d7048;flex:none}
-i.both{background:#5fd3c0;border-color:#5fd3c0}
-i.went{background:linear-gradient(135deg,#5fd3c0 50%,transparent 50%);border-color:#5fd3c0}
-i.notes{background:linear-gradient(315deg,#f2c230 50%,transparent 50%);border-color:#f2c230}
-i.miss{background:#ff8080;border-color:#ff8080}
+.attend i,.legend i{width:12px;height:12px;border:2px solid #857b5f;flex:none}
+i.both{background:#9adbc5;border-color:#9adbc5}
+i.went{background:linear-gradient(135deg,#9adbc5 50%,transparent 50%);border-color:#9adbc5}
+i.notes{background:linear-gradient(315deg,#f3d483 50%,transparent 50%);border-color:#f3d483}
+i.miss{background:#f4a79f;border-color:#f4a79f}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
 .legend span{display:flex;align-items:center;gap:6px}
 .shelfyear{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .shelfyear button{display:flex;align-items:center;gap:8px;height:38px;padding:0 9px;font-size:14px;border:2px solid transparent}
 .shelfyear [aria-pressed=true]{border-color:var(--text)}
 .pips{display:flex;gap:3px;flex:1}
-.pips i{flex:1;max-width:11px;height:20px;border:1.5px solid #7d7048}
+.pips i{flex:1;max-width:11px;height:20px;border:1.5px solid #857b5f}
 .plainrows>*{grid-template-columns:1fr auto;align-items:center;padding-left:12px}
 .inline input[type=number]{width:90px}
 .joyrow{display:grid;grid-template-columns:1fr 92px;gap:16px}
@@ -360,7 +360,7 @@ h1,h2,.title{line-height:1.2}
 .plan .adder button{height:32px;padding:0 9px;font-size:13px}
 .care{display:flex;gap:5px}
 .care button{flex:1 1 auto;height:38px;padding:0 6px;font-size:14px;background:none;border:1.5px solid var(--line)}
-.care [aria-pressed=true]{background:var(--green,#5fd3c0);border-color:#5fd3c0;color:var(--ink)}
+.care [aria-pressed=true]{background:var(--green,#9adbc5);border-color:#9adbc5;color:var(--ink)}
 .k-day .grow{min-height:84px}
 .k-day details>*+*{margin-top:10px}
 .daylinks{display:flex;flex-wrap:wrap;gap:2px 3px;break-inside:avoid;padding:2px 0 6px}

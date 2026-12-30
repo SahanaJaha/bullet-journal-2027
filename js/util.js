@@ -4,7 +4,7 @@ window.BJ = {};
   const YEAR = 2027;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const C = { ink: '#15131f', text: '#f6efd8', page: '#12111c', panel: '#1d1b2e', desk: '#0b0a14', line: '#9a8a58', red: '#ff8080', yellow: '#f2c230', pink: '#c79bff', green: '#5fd3c0', blue: '#5b7fe8', sky: '#7fb8ff' };
+  const C = { ink: '#15131f', text: '#f6efd8', page: '#12111c', panel: '#1d1b2e', desk: '#0b0a14', line: '#9c9170', red: '#f4a79f', yellow: '#f3d483', pink: '#cbb3f0', green: '#9adbc5', blue: '#8ea5e6', sky: '#a6cdf3' };
   const COLS = [C.yellow, C.pink, C.sky, C.green, C.red];
   const MOODS = [['Glowing', C.yellow, 1], ['Good', C.pink, 1], ['Steady', C.sky, 0], ['Tired', C.green, -1], ['Rough', C.red, -1]];
 

@@ -33,7 +33,7 @@
     return [h('defs', {}, blend(id, a, b)), path('M' + curve(A) + 'L' + curve(R) + 'Z', `url(#${id})`, { opacity: 0.85 }), h('g', { fill: 'none', stroke: GOLD }, Array.from({ length: n }, (_, k) => h('path', { d: 'M' + curve(mix((k / (n - 1)) ** 1.2)), 'stroke-width': k === 0 || k === n - 1 ? 3 : 1 + (k % 3) * 0.5, opacity: k === 0 || k === n - 1 ? 1 : 0.75 })))];
   }
   const flower = (x, y, s) => h('g', { transform: `translate(${x} ${y}) scale(${s})`, fill: C.page, stroke: GOLD, 'stroke-width': 2 }, [0, 72, 144, 216, 288].map((a) => h('g', { transform: `rotate(${a})` }, h('path', { d: 'M0-4C-15-14-13-32 0-29 13-32 15-14 0-4z' }), h('path', { d: 'M0-9V-22M-4-10L-6-19M4-10L6-19', 'stroke-width': 1 }))), h('circle', { r: 4, fill: GOLD }));
-  const BLUE = '#1f5fa8', DEEP = '#1c3a86', VIOLET = '#6a2f8f', PLUM = '#8c3f86', TEAL = '#16707a';
+  const BLUE = '#4f82b8', DEEP = '#4c62a6', VIOLET = '#8663ad', PLUM = '#a86f9f', TEAL = '#4c8f94';
 
   function cover() {
     const r = rng('cover 2027');

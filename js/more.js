@@ -66,7 +66,7 @@
   };
 
   // ---- pages read, one square a day ----
-  const STEPS = [[1, '1 to 14', '#33427f'], [15, '15 to 29', '#5b7fe8'], [30, '30 to 59', '#8fc4ff'], [60, '60 or more', '#f6efd8']];
+  const STEPS = [[1, '1 to 14', '#434f7e'], [15, '15 to 29', '#8ea5e6'], [30, '30 to 59', '#b3d3f4'], [60, '60 or more', '#f6efd8']];
   const shade = (n) => STEPS.filter(([lo]) => n >= lo).pop()?.[2];
   bits.setPages = (s, n) => { const d = parse(s), mo = month(d.getMonth()); mo.pages ||= {}; if (n > 0) mo.pages[d.getDate()] = Math.round(n); else delete mo.pages[d.getDate()]; saveMonth(d.getMonth(), mo); };
   bits.pagesOn = (s) => month(parse(s).getMonth()).pages?.[parse(s).getDate()];

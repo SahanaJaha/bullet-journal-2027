@@ -22,7 +22,7 @@
   // Sealed text is stored scrambled, so a backup file or the database does not give it away at a glance.
   const OPENS = new Date(YEAR, 11, 31);
   const hide = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))), reveal = (s) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
-  const envelope = () => h('svg', { viewBox: '0 0 456 300', class: 'wide', 'aria-hidden': 'true' }, h('g', { fill: C.page, stroke: C.yellow, 'stroke-width': 3, 'stroke-linejoin': 'round' }, h('path', { d: 'M48 50H408V270H48z' }), h('path', { d: 'M48 270L190 150M408 270L266 150', fill: 'none' }), h('path', { d: 'M48 50L228 186 408 50z' })), h('circle', { cx: 228, cy: 182, r: 30, fill: '#6a2f8f', stroke: C.yellow, 'stroke-width': 3 }), h('text', { x: 228, y: 188, 'text-anchor': 'middle', fill: C.text }, '2027'));
+  const envelope = () => h('svg', { viewBox: '0 0 456 300', class: 'wide', 'aria-hidden': 'true' }, h('g', { fill: C.page, stroke: C.yellow, 'stroke-width': 3, 'stroke-linejoin': 'round' }, h('path', { d: 'M48 50H408V270H48z' }), h('path', { d: 'M48 270L190 150M408 270L266 150', fill: 'none' }), h('path', { d: 'M48 50L228 186 408 50z' })), h('circle', { cx: 228, cy: 182, r: 30, fill: '#7a58a0', stroke: C.yellow, 'stroke-width': 3 }), h('text', { x: 228, y: 188, 'text-anchor': 'middle', fill: C.text }, '2027'));
   fixed.letter = (p) => {
     const d = p.doc('letter', { text: '' }), v = d.v, now = new Date();
     if (v.sealed && now < OPENS) {
