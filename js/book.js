@@ -5,7 +5,8 @@
   const $ = (id) => document.getElementById(id);
   const stage = $('stage'), book = $('book');
   const narrow = matchMedia('(max-width: 1000px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
-  const SECTIONS = [['year', 'The year'], ['daily', 'Daily life'], ['books', 'Books'], ['music', 'Music'], ['screen', 'Films'], ['maths', 'Maths']];
+  const SECTIONS = [['year', 'The year'], ['academic', 'Academic'], ['daily', 'Daily life'], ['books', 'Books'], ['music', 'Music'], ['screen', 'Films'], ['maths', 'Maths']];
+  const ACADEMIC = new Set(['academic', 'paperyear', 'classes', 'resolutions']);
   const ui = {};       // things a page remembers while the journal is open
   let at = 0;          // index of the page being looked at
   let flying = null;   // the turn in progress
@@ -13,7 +14,7 @@
 
   // January starts with these. They are only saved once you write on them.
   const STARTERS = {};
-  ['week', 'habits', 'shelf', 'lines', 'repeat', 'mixtape', 'films', 'proofmap', 'papers', 'chain', 'walk', 'dice', 'bingo'].forEach((kind, o) => { STARTERS['p-start-' + kind] = { kind, m: 0, o, title: '' }; });
+  ['week', 'habits', 'shelf', 'lines', 'repeat', 'mixtape', 'films', 'proofmap', 'papers', 'chain', 'walk', 'dice', 'bingo', 'moviedice'].forEach((kind, o) => { STARTERS['p-start-' + kind] = { kind, m: 0, o, title: '' }; });
 
   // Every date has one page, 'p-day-<date>'. It is saved once you write on it, so two
   // devices opening the same morning never make two pages or overwrite a finished plan.
@@ -33,7 +34,7 @@
   }
   // Even numbers are right-hand pages, odd numbers are left-hand pages.
   function list() {
-    const out = [{ t: 'cover' }, ...['index', 'contents', 'classes', 'resolutions', 'pixels', 'reading', 'goals', 'goals2', 'bingo', 'key'].map((t) => ({ t, section: 'year' }))], all = extras();
+    const out = [{ t: 'cover' }, ...['letter', 'index', 'contents', 'goals', 'academic', 'paperyear', 'classes', 'resolutions', 'books', 'films', 'pixels', 'reading', 'bingo', 'key'].map((t) => ({ t, section: ACADEMIC.has(t) ? 'academic' : 'year' }))], all = extras();
     MONTHS.forEach((_, m) => {
       const mine = all.filter((x) => x.m === m);
       out.push({ t: 'opener', m, section: 'daily' }, { t: 'calendar', m, section: 'daily' }, ...mine);
@@ -44,7 +45,7 @@
     out.forEach((p) => { p.key ||= p.t + (p.m ?? ''); });
     return out;
   }
-  const LABEL = { cover: 'Front cover', back: 'Back cover', index: 'The year', pixels: 'Year in pixels', goals: '27 for 2027', goals2: '27 for 2027', key: 'My key', contents: 'Contents', classes: 'Classes', resolutions: 'Resolutions', reading: 'Pages read', bingo: '2027 bingo' };
+  const LABEL = { cover: 'Front cover', back: 'Back cover', index: 'The year', pixels: 'Year in pixels', goals: '27 goals for 2027', letter: 'A letter to myself', academic: 'Classes and notes', paperyear: 'Papers', books: 'Books', films: 'Films and shows', key: 'My key', contents: 'Contents', classes: 'Attendance', resolutions: 'Resolutions', reading: 'Pages read', bingo: '2027 bingo' };
   const label = (p) => LABEL[p.t] || (p.t === 'extra' ? MONTHS[p.m] + ', ' + p.title : p.t === 'picker' || p.t === 'room' ? MONTHS[p.m] + ', add a page' : MONTHS[p.m]);
 
   // ---- drawing one page ----
@@ -66,7 +67,7 @@
       },
     };
     function fill() {
-      if (!page) return body.replaceChildren(...(info.t === 'goals2' ? fixed.goals(ctx, 14) : fixed[info.t](ctx, info.t === 'goals' ? 0 : info.m)).flat(Infinity).filter(Boolean));
+      if (!page) return body.replaceChildren(...fixed[info.t](ctx, info.m).flat(Infinity).filter(Boolean));
       const title = h('input', { type: 'text', class: 'title', 'aria-label': 'Page title', value: page.title || nameOf({ ...page, title: '' }), onchange: (e) => { const auto = nameOf({ ...page, title: '' }), v = e.target.value.trim(); page.title = v === auto ? '' : v; ctx.save(); fill(); } });
       body.replaceChildren(h('header', {}, title, h('button', { type: 'button', class: 'more', 'aria-label': 'Page options', onclick: () => options(info.id) }, '•••')), ...kinds[page.kind].draw(ctx).flat(Infinity).filter(Boolean));
     }
@@ -152,6 +153,7 @@
   const month = () => { const all = list(), p = facing(at, all).find((x) => x?.m != null); return p ? p.m : today().getMonth(); };
   function toSection(id) {
     if (id === 'year') return go(1);
+    if (id === 'academic') return toPage('academic');
     const all = list(), m = month();
     if (id === 'daily') return go(find('calendar' + m, all));
     const i = all.findIndex((p) => p.t === 'extra' && p.m === m && p.section === id);
@@ -266,6 +268,6 @@
 
   // redraw another page if it is on show, without touching the one being used
   const refresh = (t) => book.querySelector(':scope > .t-' + t)?.redraw();
-  BJ.book = { list, go, toMonth, toPage, addPage, refresh, openDay, due, planned };
+  BJ.book = { label, list, go, toMonth, toPage, addPage, refresh, openDay, due, planned };
   fit(); store.start(); settle(); morning();
 })();

@@ -51,14 +51,6 @@
       const grid = pixelGrid(sel, (mo, d) => MOODS[mo.moods[d]]?.[1], (x) => { p.ui.day = x; p.redraw(); }, 'Mood for each day of the year');
       return [h('h2', {}, 'Year in pixels'), h('label', { class: 'inline' }, 'How did this day feel?', dayInput(sel, (x) => { p.ui.day = x; p.redraw(); })), moodPicker(sel, p.redraw), grid];
     },
-    goals(p, from) {
-      const d = p.doc('goals', { list: [] }), to = from ? 27 : 14;
-      return [h('h2', {}, from ? 'And the rest' : '27 for 2027'), h('ol', { class: 'rows tight' }, Array.from({ length: to - from }, (_, k) => {
-        const i = from + k, g = d.v.list[i] || {};
-        const set = (x) => { while (d.v.list.length <= i) d.v.list.push({}); Object.assign(d.v.list[i], x); d.save(); };
-        return h('li', { class: g.done ? 'done' : '' }, h('button', { type: 'button', style: '--c:' + col(i), 'aria-pressed': String(!!g.done), 'aria-label': 'Goal ' + (i + 1) + ' done', onclick: () => { set({ done: !g.done }); p.redraw(); } }, g.done ? '✓' : i + 1), h('input', { type: 'text', class: 'in', 'aria-label': 'Goal ' + (i + 1), value: g.t ?? '', oninput: (e) => set({ t: e.target.value }) }));
-      }))];
-    },
     key(p) {
       const d = p.doc('key', { colours: ['Home', 'Study', 'Books', 'Music', 'Out'], note: '' });
       const mark = (...k) => h('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' }, k);
@@ -67,7 +59,7 @@
     },
     contents() {
       const all = BJ.book.list(), list = all.filter((x) => (x.id && x.kind !== 'day') || x.t === 'opener'), days = (m) => all.filter((x) => x.kind === 'day' && x.m === m);
-      return [h('h2', {}, 'Contents'), h('div', { class: 'contents' }, list.map((x) => x.t === 'opener' ? [btn(MONTHS[x.m], () => BJ.book.toMonth(x.m), { class: 'm', style: 'color:' + col(x.m) }), days(x.m).length ? h('div', { class: 'daylinks' }, days(x.m).map((y) => btn(parse(y.d.date).getDate(), () => BJ.book.toPage(y.id), { 'aria-label': y.title }))) : ''] : btn(x.title || kinds[x.kind].name, () => BJ.book.toPage(x.id))))];
+      return [h('h2', {}, 'Contents'), h('div', { class: 'contents' }, h('span', { class: 'm' }, 'All year'), all.filter((x) => (x.section === 'year' || x.section === 'academic') && x.t !== 'contents').map((x) => btn(BJ.book.label(x), () => BJ.book.toPage(x.key))), list.map((x) => x.t === 'opener' ? [btn(MONTHS[x.m], () => BJ.book.toMonth(x.m), { class: 'm', style: 'color:' + col(x.m) }), days(x.m).length ? h('div', { class: 'daylinks' }, days(x.m).map((y) => btn(parse(y.d.date).getDate(), () => BJ.book.toPage(y.id), { 'aria-label': y.title }))) : ''] : btn(x.title || kinds[x.kind].name, () => BJ.book.toPage(x.id))))];
     },
     opener(p, m) {
       const mo = month(m);

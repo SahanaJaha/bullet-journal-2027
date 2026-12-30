@@ -5,7 +5,7 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const on = (x) => ({ 'aria-pressed': String(!!x) });
   // the date to record when something is finished on a page belonging to month m
-  bits.dayIn = (m) => { const t = today(); return iso(t.getMonth() === m ? t : new Date(YEAR, m, m < t.getMonth() ? daysIn(m) : 1)); };
+  bits.dayIn = (m) => { const t = today(); if (m == null) return iso(t); return iso(t.getMonth() === m ? t : new Date(YEAR, m, m < t.getMonth() ? daysIn(m) : 1)); };
 
   // ---- classes ----
   const SEM = { from: YEAR + '-01-01', to: YEAR + '-05-31', list: [] };
@@ -22,6 +22,7 @@
   // Went, Notes and No class: the same three marks wherever a lecture is shown
   function mark3(c, s, k) { const l = (c.log[s] ||= {}); if (l[k]) delete l[k]; else l[k] = 1; if (k === 'x' && l.x) { delete l.a; delete l.n; } if (k !== 'x') delete l.x; if (!Object.keys(l).length) delete c.log[s]; }
   const marks = (l, who, fn) => [['a', 'Went'], ['n', 'Notes'], ['x', 'No class']].map(([k, name]) => btn(name, () => fn(k), { ...on(l[k]), 'aria-label': name + ': ' + who }));
+  bits.lecturesOf = lectures;
   // one day's lectures, for that day's page
   bits.lecturesOn = (s, redraw) => {
     const sem = store.get('classes'), today = (sem?.list || []).map((c, i) => [c, i]).filter(([c]) => lectures(sem, c).includes(s));
@@ -35,7 +36,7 @@
     const week = Array.from({ length: 7 }, (_, i) => iso(plus(w, i))).flatMap((s) => sem.list.filter((c) => lectures(sem, c).includes(s)).map((c) => [s, c]));
     const flip = (c, s, k) => { mark3(c, s, k); save(); p.redraw(); BJ.book.refresh('resolutions'); };
     const date = (k, name) => h('label', {}, name, h('input', { type: 'date', class: 'in', value: sem[k], onchange: (e) => { if (e.target.value) { sem[k] = e.target.value; save(); p.redraw(); BJ.book.refresh('resolutions'); } } }));
-    return [h('h2', {}, 'Classes'), h('div', { class: 'term' }, date('from', 'Semester starts'), date('to', 'Ends')),
+    return [h('h2', {}, 'Attendance'), h('div', { class: 'term' }, date('from', 'Semester starts'), date('to', 'Ends')),
       sem.list.length ? [h('div', { class: 'steps mid' }, btn('Earlier', () => move(-7)), h('b', {}, 'Week of ' + short(w)), btn('Later', () => move(7))),
         week.length ? h('div', { class: 'lectures' + (week.length > 10 ? ' dense' : '') }, week.map(([s, c], i) => { const l = c.log[s] || {}, d = parse(s), who = c.t + ', ' + short(d); return h('div', { class: (l.x ? 'off ' : '') + (i && week[i - 1][0] !== s ? 'newday' : '') }, h('b', { style: '--c:' + col(c.c) }, DAYS[(d.getDay() + 6) % 7].slice(0, 3) + ' ' + d.getDate()), h('span', { title: c.t }, c.t), marks(l, who, (k) => flip(c, s, k))); })) : h('p', {}, 'No lectures this week.')] : h('p', {}, 'Add each class, then choose the days it meets. Every lecture in the semester will appear here to tick off.'),
       h('details', { open: p.ui.edit ?? !sem.list.length, ontoggle: (e) => { p.ui.edit = e.target.open; } }, h('summary', {}, sem.list.length ? `Edit my ${sem.list.length} classes` : 'My classes'), sem.list.map((c, i) => h('div', { class: 'class' }, h('i', { style: '--c:' + col(c.c) }), input(c, 't', 'Class name', save, { onchange: () => { p.redraw(); BJ.book.refresh('resolutions'); } }), h('div', { role: 'group', 'aria-label': 'Days ' + c.t + ' meets' }, DAYS.map((x, k) => btn(x.slice(0, 2), () => { c.days = c.days.includes(k) ? c.days.filter((y) => y !== k) : [...c.days, k]; save(); p.redraw(); BJ.book.refresh('resolutions'); }, { ...on(c.days.includes(k)), 'aria-label': x }))), cross('Remove ' + c.t, () => drop(sem.list, i, { save, redraw: () => { p.redraw(); BJ.book.refresh('resolutions'); } }, c.t)))),
@@ -44,9 +45,9 @@
 
   // ---- books finished, gathered from everywhere they can be recorded ----
   function finished() {
-    const seen = new Map(), add = (t, s) => { const k = String(t || '').trim().toLowerCase(); if (k && s && parse(s).getFullYear() === YEAR && !seen.has(k)) seen.set(k, { t: String(t).trim(), on: s }); };
-    BJ.book.list().filter((x) => x.id).forEach((x) => { if (x.kind === 'book') add(x.d.title, x.d.on); if (x.kind === 'shelf' || x.kind === 'dice') (x.d.list || []).forEach((b) => b?.done && add(b.t, b.on)); });
-    (store.get('reads')?.list || []).forEach((b) => add(b.t, b.on));
+    const seen = new Map(), add = (t, s, x) => { const k = String(t || '').trim().toLowerCase(); if (k && s && parse(s).getFullYear() === YEAR && !seen.has(k)) seen.set(k, { ...x, t: String(t).trim(), on: s }); };
+    BJ.book.list().filter((x) => x.id).forEach((x) => { if (x.kind === 'book') add(x.d.title, x.d.on, { stars: x.d.stars, page: x.id }); if (x.kind === 'shelf' || x.kind === 'dice') (x.d.list || []).forEach((b) => b?.done && add(b.t, b.on, { page: x.id })); });
+    (store.get('reads')?.list || []).forEach((b) => add(b.t, b.on, b));
     return MONTHS.map((_, m) => [...seen.values()].filter((b) => parse(b.on).getMonth() === m));
   }
   const AIM = 5;
@@ -95,21 +96,21 @@
 
   const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
   const die = (n, c, size) => h('svg', { viewBox: '0 0 60 60', width: size, height: size, role: 'img', 'aria-label': String(n) }, art.box(2, 2, 56, 56, c, { rx: 12 }), PIPS[n - 1].map((k) => art.dot(15 + (k % 3) * 15, 15 + Math.floor(k / 3) * 15, 5.5, C.ink)));
-  function dice(p) {
+  function dice(p, film) {
     const { d, save } = p, left = Array.from({ length: 36 }, (_, i) => i).filter((i) => d.list[i]?.t && !d.list[i].done), pick = d.pick != null && d.list[d.pick]?.t ? d.pick : null;
     const tick = (i, set) => set(i, d.list[i].done ? { done: false } : { done: true, on: bits.dayIn(p.m) });
-    const s = squares(p, d, save, 6, { lit: pick, ask: 'A book someone recommended', head: PIPS.map((_, i) => () => die(i + 1, C.yellow, 24)), tick });
+    const s = squares(p, d, save, 6, { lit: pick, ask: film ? 'A film or show to watch' : 'A book someone recommended', head: PIPS.map((_, i) => () => die(i + 1, C.yellow, 24)), tick });
     const faces = h('div', { class: 'faces' }), show = (a, b) => faces.replaceChildren(die(a, C.red, 62), die(b, C.sky, 62)), any = () => 1 + Math.floor(Math.random() * 6);
     show(pick == null ? 1 : Math.floor(pick / 6) + 1, pick == null ? 1 : (pick % 6) + 1);
     const roll = btn('Roll the dice', async () => {
       roll.disabled = true;
-      // empty and finished squares are skipped, so every roll lands on a book to read
+      // empty and finished squares are skipped, so every roll lands on something new
       const i = left[Math.floor(Math.random() * left.length)];
       if (!still.matches) for (let k = 0; k < 9; k++) { show(any(), any()); await new Promise((r) => setTimeout(r, 70 + k * 12)); }
       d.pick = i; save(); p.redraw();
     }, { class: 'roll', disabled: !left.length });
     const b = pick != null && d.list[pick];
-    return [h('div', { class: 'rollrow' }, faces, h('div', { 'aria-live': 'polite' }, b ? [h('b', {}, b.t), `Row ${Math.floor(pick / 6) + 1}, column ${(pick % 6) + 1}`] : left.length ? 'The red die picks the row, the blue one the column.' : 'Fill some squares with books people recommend.'), roll), b && !b.done ? btn('I finished it', () => { tick(pick, s.set); d.pick = null; save(); p.redraw(); }, { class: 'plain' }) : '', s.modes, s.grid, s.edit];
+    return [h('div', { class: 'rollrow' }, faces, h('div', { 'aria-live': 'polite' }, b ? [h('b', {}, b.t), `Row ${Math.floor(pick / 6) + 1}, column ${(pick % 6) + 1}`] : left.length ? 'The red die picks the row, the blue one the column.' : film ? 'Fill some squares with films and shows to watch.' : 'Fill some squares with books people recommend.'), roll), b && !b.done ? btn(film ? 'I watched it' : 'I finished it', () => { tick(pick, s.set); d.pick = null; save(); p.redraw(); }, { class: 'plain' }) : '', s.modes, s.grid, s.edit];
   }
 
   // ---- films and shows ----
@@ -118,15 +119,24 @@
     return h('div', { class: 'stars', role: 'group', 'aria-label': 'Rating, ' + n + ' out of 5' }, [1, 2, 3, 4, 5].map((k) => h('button', { type: 'button', 'aria-label': `${k} ${k === 1 ? 'star' : 'stars'}`, ...on(n >= k), onclick: () => { x.stars = n === k ? k - 0.5 : n === k - 0.5 ? 0 : k; p.save(); p.redraw(); } }, h('svg', { viewBox: '-24 -24 48 48', 'aria-hidden': 'true' }, art.path(STAR, n >= k ? C.yellow : '#3a3650'), n === k - 0.5 ? art.path(LEFT, C.yellow) : ''))));
   }
   const mark = (n) => (n ? '★'.repeat(Math.floor(n)) + (n % 1 ? '½' : '') : 'Not rated');
-  function films(p) {
-    const { d, save } = p, i = p.ui.pick, x = d.list[i], rated = d.list.filter((f) => f.stars), avg = rated.reduce((s, f) => s + f.stars, 0) / rated.length;
+  // others: things recorded on monthly pages, shown on the year's page and opened there
+  function films(p, others = [], book) {
+    const { d, save } = p, i = p.ui.pick, x = d.list[i], rated = [...d.list, ...others].filter((f) => f.stars), kind = book ? 'book ' : 'film ';
+    const shelf = [...d.list.map((f, k) => ({ f, k })), ...others.map((f) => ({ f }))]; if (others.length || book) shelf.sort((a, b) => (b.f.on || '').localeCompare(a.f.on || ''));
+    const avg = rated.reduce((s, f) => s + f.stars, 0) / rated.length;
     const count = Array.from({ length: 10 }, (_, k) => rated.filter((f) => f.stars === (k + 1) / 2).length), top = Math.max(1, ...count);
-    return [adder('Add a film or show', (t) => { d.list.unshift({ t, on: bits.dayIn(p.m), stars: 0 }); p.ui.pick = 0; save(); p.redraw(); }),
-      x ? h('div', { class: 'edit' }, h('input', { type: 'text', class: 'in', 'aria-label': 'Title', value: x.t, onchange: (e) => { x.t = e.target.value.trim() || x.t; save(); p.redraw(); } }), h('div', { class: 'inline' }, half(x, p), h('span', {}, mark(x.stars))), h('p', { class: 'small' }, 'Tap a star twice for a half.'), h('div', { class: 'inline' }, h('input', { type: 'date', class: 'in', 'aria-label': 'Watched on', value: x.on ?? '', onchange: (e) => { x.on = e.target.value; save(); } }), ['film', 'show'].map((k) => btn(k === 'film' ? 'Film' : 'Show', () => { x.show = k === 'show'; save(); p.redraw(); }, { class: 'chip', ...on(!!x.show === (k === 'show')) })), btn('Loved it', () => { x.love = !x.love; save(); p.redraw(); }, { class: 'chip', ...on(x.love) }), btn('Rewatch', () => { x.again = !x.again; save(); p.redraw(); }, { class: 'chip', ...on(x.again) })), area(x, 'say', 'What did you think?', save, { rows: 3 }), h('div', { class: 'steps' }, btn('Done', () => { p.ui.pick = null; p.redraw(); }), btn('Remove', () => { p.ui.pick = null; drop(d.list, i, p, x.t); }))) : '',
-      d.list.length ? h('div', { class: 'posters' }, d.list.map((f, k) => h('button', { type: 'button', ...on(k === i), onclick: () => { p.ui.pick = k === i ? null : k; p.redraw(); } }, art.plate('film ' + f.t, 98, 132), h('b', {}, f.t), h('span', {}, mark(f.stars) + (f.love ? ' ♥' : ''))))) : h('p', {}, 'Each thing you watch gets a poster, a rating out of five and room for a short review.'),
+    return [adder(book ? 'Add a book I finished' : 'Add a film or show', (t) => { d.list.unshift({ t, on: bits.dayIn(p.m), stars: 0 }); p.ui.pick = 0; save(); p.redraw(); }),
+      x ? h('div', { class: 'edit' }, h('input', { type: 'text', class: 'in', 'aria-label': 'Title', value: x.t, onchange: (e) => { x.t = e.target.value.trim() || x.t; save(); p.redraw(); } }), h('div', { class: 'inline' }, half(x, p), h('span', {}, mark(x.stars))), h('p', { class: 'small' }, 'Tap a star twice for a half.'), h('div', { class: 'inline' }, book ? input(x, 'by', 'Author', save) : '', h('input', { type: 'date', class: 'in', 'aria-label': book ? 'Finished on' : 'Watched on', value: x.on ?? '', onchange: (e) => { x.on = e.target.value; save(); } }), !book && ['film', 'show'].map((k) => btn(k === 'film' ? 'Film' : 'Show', () => { x.show = k === 'show'; save(); p.redraw(); }, { class: 'chip', ...on(!!x.show === (k === 'show')) })), btn('Loved it', () => { x.love = !x.love; save(); p.redraw(); }, { class: 'chip', ...on(x.love) }), btn(book ? 'Reread' : 'Rewatch', () => { x.again = !x.again; save(); p.redraw(); }, { class: 'chip', ...on(x.again) })), area(x, 'say', 'What did you think?', save, { rows: 3 }), h('div', { class: 'steps' }, btn('Done', () => { p.ui.pick = null; p.redraw(); }), btn('Remove', () => { p.ui.pick = null; drop(d.list, i, p, x.t); }))) : '',
+      shelf.length ? h('div', { class: 'posters' }, shelf.map(({ f, k }) => h('button', { type: 'button', ...on(k != null && k === i), onclick: () => { if (k == null) return BJ.book.toPage(f.page); p.ui.pick = k === i ? null : k; p.redraw(); } }, art.plate(kind + f.t, 98, 132), h('b', {}, f.t), h('span', {}, (book && !f.stars ? '' : mark(f.stars)) + (f.love ? ' ♥' : ''))))) : h('p', {}, book ? 'Every book you finish this year goes here, including the ones you tick off on monthly pages.' : 'Each thing you watch gets a poster, a rating out of five and room for a short review.'),
       rated.length ? h('div', { class: 'hist' }, h('div', { role: 'img', 'aria-label': 'How often you gave each rating' }, count.map((c, k) => h('i', { title: `${(k + 1) / 2} stars: ${c}`, style: `height:${6 + (44 * c) / top}px` }))), h('span', {}, h('b', {}, avg.toFixed(1)), ` average from ${rated.length}`)) : ''];
   }
 
-  const add = { bingo: { group: 'daily', name: 'Bingo', hint: 'A bucket list for the month', fresh: () => ({ list: [] }), draw: (p) => bingo(p, p.d, p.save) }, dice: { group: 'books', name: 'Book dice', hint: 'Roll for your next read', fresh: () => ({ list: [] }), draw: dice }, films: { group: 'screen', name: 'Films and shows', hint: 'Rated out of five', fresh: () => ({ list: [] }), draw: films } };
+  // the whole year's books and films, gathered from the monthly pages as well
+  fixed.books = (p) => { const d = p.doc('reads', { list: [] }), own = new Set(d.v.list.map((b) => String(b.t).trim().toLowerCase())), all = finished().flat(); return [h('h2', {}, 'Books'), h('p', {}, `${all.length} finished in ${YEAR}.`), ...films({ ...p, d: d.v, save: d.save }, all.filter((b) => b.page && !own.has(b.t.toLowerCase())), true)]; };
+  fixed.films = (p) => { const d = p.doc('films', { list: [] }), low = (t) => String(t).trim().toLowerCase(), pages = BJ.book.list(), seen = new Set(d.v.list.map((f) => low(f.t))), others = [];
+    for (const kind of ['films', 'moviedice']) for (const x of pages) if (x.kind === kind) for (const f of x.d.list || []) if (f?.t && (kind === 'films' || (f.done && !seen.has(low(f.t))))) { others.push({ ...f, page: x.id }); seen.add(low(f.t)); }
+    return [h('h2', {}, 'Films and shows'), ...films({ ...p, d: d.v, save: d.save }, others)]; };
+
+  const add = { bingo: { group: 'daily', name: 'Bingo', hint: 'A bucket list for the month', fresh: () => ({ list: [] }), draw: (p) => bingo(p, p.d, p.save) }, dice: { group: 'books', name: 'Book dice', hint: 'Roll for your next read', fresh: () => ({ list: [] }), draw: (p) => dice(p) }, moviedice: { group: 'screen', name: 'Movie dice', hint: 'Roll for what to watch', fresh: () => ({ list: [] }), draw: (p) => dice(p, true) }, films: { group: 'screen', name: 'Films and shows', hint: 'Rated out of five', fresh: () => ({ list: [] }), draw: (p) => films(p) } };
   Object.assign(kinds, add);
 })();
